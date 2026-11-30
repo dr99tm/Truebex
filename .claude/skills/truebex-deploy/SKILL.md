@@ -176,9 +176,11 @@ with WAL archived by wal-g to a backup bucket at a second provider. Everything i
 - `start-server.bat` / `start-tunnel.bat` are for local use only. Never route `api.truebex.com` to the
   PC again: a second API with its own `auth.db` would take writes nobody sees (`infra/CUTOVER.md`).
 
-## Before launch: no prices in public (the owner, 2026-11-22)
+## Hiding prices before launch (the owner, 2026-11-22; turned back off 2026-11-30)
 
-Two switches, set the same way:
+Both switches are off since 2026-11-30 (the owner: "return the website to the content that show pricing"):
+the site and `GET /billing/plans` show the catalogue's prices again. Checkout stays closed while no payment
+provider has keys (`provider: null`). Two switches, set the same way:
 
 - the website: `PRELAUNCH.hidePricing` in `src/lib/constants.ts` (true = no prices, plans, Pricing links,
   offers in the JSON-LD or `/pricing/` in the sitemap; the call to action is contact only);

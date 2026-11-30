@@ -137,10 +137,12 @@ Retired (owner, 2026-11-22): "See it before you build it." and every variant
 of it. It is in no headline, post, reel, caption, title or alt text, and
 nothing new takes its place: the slogan and the lines above are enough.
 
-Before launch (owner, 2026-11-22): the public site shows no prices and no
-plans (`PRELAUNCH.hidePricing` in `src/lib/constants.ts`). The one call to
-action is to write to us by email or WhatsApp to join the early-adopter or
-tester list; posts and replies quote no price either.
+Prices on the site: from 2026-11-22 the public site showed no prices and no
+plans, only the call to write to us (`PRELAUNCH.hidePricing` in
+`src/lib/constants.ts`). On 2026-11-30 the owner turned pricing back on
+("return the website to the content that show pricing"): `/pricing/`, the
+teasers and the offers are public again, from `server/app/catalogue.json`.
+The switch stays, for the day he wants them hidden again.
 
 Headline pattern: short outcome statements, often in two beats ("A design is
 more than an image." / "One shared vision. Different perspectives."). Keep

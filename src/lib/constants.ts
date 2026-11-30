@@ -42,8 +42,9 @@ export const SITE = {
 // the one call to action is to write to us by email or WhatsApp to join the
 // early-adopter or tester list. `hidePricing: false` brings back /pricing/,
 // the home teasers, the Pricing links, the sitemap entry and the JSON-LD
-// offers; nothing else needs to change.
-export const PRELAUNCH: { hidePricing: boolean } = { hidePricing: true };
+// offers; nothing else needs to change. The owner turned pricing back on on
+// 2026-11-30 ("return the website to the content that show pricing").
+export const PRELAUNCH: { hidePricing: boolean } = { hidePricing: false };
 
 // How the copy names the ways to write to us: WhatsApp is named only once the
 // site has a number, so no page promises a channel it does not show.
