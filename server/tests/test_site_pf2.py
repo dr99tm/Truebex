@@ -71,6 +71,9 @@ def test_site_pf2_terms_and_privacy_name_the_seller():
     assert COMPANY_NUMBER in terms and REGISTERED_OFFICE in terms
     assert "14 days" in terms
     assert "Paddle" not in terms and "Merchant of Record" not in terms
+    # The refund policy (the owner, 2026-12-01).
+    assert "<strong>Refunds" in terms and "we refund it in full" in terms
+    assert "we refund the rest of the year" in terms and "Monthly plans are not refunded" in terms
     privacy = _text(OUT / "privacy" / "index.html")
     assert "Stripe" in privacy and "postcode" in privacy
     assert COMPANY_NUMBER in privacy and "controller" in privacy

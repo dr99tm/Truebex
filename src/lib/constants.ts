@@ -638,6 +638,12 @@ export const TERMS_PAID_PLANS = [
     text: "If you buy as a consumer, you normally have 14 days to cancel. Because your plan starts as soon as you pay, we ask at checkout for your agreement to start straight away and your acknowledgement that you then lose that right for the purchase. You can still cancel future renewals.",
   },
   {
+    // The owner, 2026-12-01 ("Yes, add it"). A renewal refunds the rest of
+    // the year, as server/app/billing/consumer.py computes it (unused_ppm).
+    title: "Refunds",
+    text: `Beyond that right: if you ask within 14 days of your first payment for an annual plan, we refund it in full (write to ${SITE.supportEmail}). After an annual renewal, you can cancel within 14 days and we refund the rest of the year; we keep only the days already used. Monthly plans are not refunded: cancel any time, and your plan stays active until the end of the month you paid for. Refunds go back to the card you paid with. This does not affect your rights under the law.`,
+  },
+  {
     title: "Founding seats",
     text: "A limited number of annual subscriptions are sold at the founding price. A founding subscription keeps that price for all its seats, including seats added later, for as long as it stays active on annual billing without a break.",
   },
