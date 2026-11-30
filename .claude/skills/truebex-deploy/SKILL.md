@@ -90,8 +90,11 @@ Per app version, before *Website* step 3. The `rel-*` seed signs the manifest an
 
 ## Billing (PF2)
 
-Paddle is the default provider (`BILLING_PROVIDER=paddle`; reseller and merchant of record). Stripe stays for
-business invoices and as the one-setting switch `BILLING_PROVIDER=stripe`. Wayl is dormant (`WAYL_ENABLED=false`)
+Stripe is the provider (the owner, 2026-11-18 "stripe ... and not paddle"; 2026-12-01 he activates Stripe, and the
+API on the PC has `BILLING_PROVIDER=stripe` in `server\.env`). TRUEBEX LTD is the seller: the terms ("Who sells
+it"), the privacy policy (controller, processors) and every footer say so, from `COMPANY` in `src/lib/constants.ts`.
+Paddle stays in the code as the one-setting switch back (`BILLING_PROVIDER=paddle`), but the public pages no longer
+name it; switching back means changing those texts too. Wayl is dormant (`WAYL_ENABLED=false`)
 and never offered on the site. A provider is on only when its API key and its webhook secret are both set
 (*Secrets*); with `BILLING_PROVIDER`'s provider off, `/billing/plans` answers `provider: null` and checkout 503.
 
