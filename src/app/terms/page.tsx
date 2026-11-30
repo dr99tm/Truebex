@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/layout/LegalPage";
-import { SITE, TERMS_PAID_PLANS } from "@/lib/constants";
+import { COMPANY, SITE, TERMS_PAID_PLANS } from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Terms of Service",
@@ -10,12 +10,24 @@ export const metadata: Metadata = {
 
 export default function TermsPage() {
   return (
-    <LegalPage title="Terms of Service" updated="October 9, 2026">
+    <LegalPage title="Terms of Service" updated="December 1, 2026">
       <p>
         These terms apply when you use truebex.com, a Truebex account, the
         dashboard, API keys or the Truebex API (together, &ldquo;the
         service&rdquo;). By creating an account or using the service you agree
         to them.
+      </p>
+
+      <h2>Who we are</h2>
+      <p>
+        Truebex is provided by {COMPANY.legalName} (&ldquo;Truebex&rdquo;,
+        &ldquo;we&rdquo;), a company registered in {COMPANY.registeredIn},
+        company number {COMPANY.number}. Registered office:{" "}
+        {COMPANY.registeredOffice}. Email:{" "}
+        <a className="text-accent hover:underline" href={`mailto:${SITE.supportEmail}`}>
+          {SITE.supportEmail}
+        </a>
+        .
       </p>
 
       <h2>Your account</h2>

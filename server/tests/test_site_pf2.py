@@ -59,12 +59,30 @@ def test_site_pf2_no_wayl_in_public_pages():
     assert hits == []
 
 
-def test_site_pf2_terms_and_privacy_name_the_reseller():
+COMPANY_NUMBER = "17548249"
+REGISTERED_OFFICE = "167-169 Great Portland Street, 5th Floor, London W1W 5PF"
+
+
+def test_site_pf2_terms_and_privacy_name_the_seller():
+    # The owner, 2026-12-01: Stripe processes the cards and Truebex Ltd is the
+    # seller (no Paddle reseller), so both pages name the company.
     terms = _text(OUT / "terms" / "index.html")
-    assert "Paddle.com" in terms and "Merchant of Record" in terms
+    assert "Paid plans are sold by Truebex Ltd" in terms and "Stripe" in terms
+    assert COMPANY_NUMBER in terms and REGISTERED_OFFICE in terms
     assert "14 days" in terms
+    assert "Paddle" not in terms and "Merchant of Record" not in terms
     privacy = _text(OUT / "privacy" / "index.html")
-    assert "Paddle" in privacy and "postcode" in privacy
+    assert "Stripe" in privacy and "postcode" in privacy
+    assert COMPANY_NUMBER in privacy and "controller" in privacy
+    assert "Paddle" not in privacy
+
+
+@pytest.mark.parametrize("page", ["index.html", "ar/index.html", "pricing/index.html", "terms/index.html"])
+def test_site_pf2_footer_names_the_company(page):
+    # UK trading disclosures: registered name, number, place and office on the site.
+    html = _text(OUT / page)
+    assert "TRUEBEX LTD" in html and COMPANY_NUMBER in html
+    assert "England and Wales" in html and REGISTERED_OFFICE in html
 
 
 def test_site_pf2_billing_page_noindex():

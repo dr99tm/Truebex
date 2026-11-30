@@ -38,6 +38,22 @@ export const SITE = {
   whatsapp: "9647872964489",
 } as const;
 
+// The company behind Truebex, from the Companies House register. UK law (the
+// Company, LLP and Business (Names and Trading Disclosures) Regulations 2015)
+// wants the registered name, number, place of registration and registered
+// office on the company's website; the footer, the terms and the privacy
+// policy show them. Stripe checks the same name and address (owner,
+// 2026-12-01: Stripe sells the plans, Truebex Ltd is the seller).
+export const COMPANY = {
+  legalName: "TRUEBEX LTD",
+  number: "17548249",
+  registeredIn: "England and Wales",
+  registeredOffice: "167-169 Great Portland Street, 5th Floor, London W1W 5PF, United Kingdom",
+} as const;
+
+/** One line naming the company, for the footer and the legal pages. */
+export const COMPANY_LINE = `Truebex is a trading name of ${COMPANY.legalName}, a company registered in ${COMPANY.registeredIn} (company number ${COMPANY.number}). Registered office: ${COMPANY.registeredOffice}.`;
+
 // Pre-launch (owner, 2026-11-22): no prices or plans on the public site, and
 // the one call to action is to write to us by email or WhatsApp to join the
 // early-adopter or tester list. `hidePricing: false` brings back /pricing/,
@@ -606,8 +622,8 @@ export const TERMS_PAID_PLANS = [
     text: "Pro is for one person, billed monthly or annually. Team is billed annually, per seat. The price, tax and total are shown before you pay.",
   },
   {
-    title: "Our reseller",
-    text: "Our order process is conducted by our online reseller Paddle.com. Paddle.com is the Merchant of Record for all our card orders and handles customer service enquiries about payments and returns. Enterprise customers may instead be invoiced by Truebex Ltd.",
+    title: "Who sells it",
+    text: `Paid plans are sold by Truebex Ltd (company number ${COMPANY.number}), which issues your invoice. Card payments are processed securely by Stripe; your card details go to Stripe and never reach our servers. Questions about a payment, a refund or an invoice go to ${SITE.supportEmail}.`,
   },
   {
     title: "Renewal and cancellation",
@@ -632,15 +648,12 @@ export const TERMS_PAID_PLANS = [
 ] as const;
 
 // Privacy policy, "Who processes it for us": the payment processors.
+// Stripe only since 2026-12-01 (owner: Stripe, not Paddle).
 export const PAYMENT_PROCESSORS = [
   {
-    name: "Paddle",
-    purpose:
-      "card payments, as our reseller and Merchant of Record: your name, email address, country and postcode for tax, and the payment details you enter on its checkout.",
-  },
-  {
     name: "Stripe",
-    purpose: "business invoices, and card subscriptions started before Paddle.",
+    purpose:
+      "card payments and invoices: your name, email address, country and postcode for tax, and the card details you enter on its checkout, which never reach our servers.",
   },
 ] as const;
 

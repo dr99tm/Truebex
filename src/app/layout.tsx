@@ -2,7 +2,7 @@ import type { Metadata, Viewport } from "next";
 import { Open_Sans } from "next/font/google";
 import "./globals.css";
 import { Navbar } from "@/components/layout/Navbar";
-import { SITE } from "@/lib/constants";
+import { COMPANY, SITE } from "@/lib/constants";
 import { socialLinks, verification } from "@/lib/site-config";
 
 // Fallback for Segoe UI (see globals.css): same designer, open licence.
@@ -82,6 +82,14 @@ const organizationLd = {
       "@type": "Organization",
       "@id": `${SITE.url}/#organization`,
       name: "Truebex",
+      legalName: COMPANY.legalName,
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "167-169 Great Portland Street, 5th Floor",
+        addressLocality: "London",
+        postalCode: "W1W 5PF",
+        addressCountry: "GB",
+      },
       url: SITE.url,
       logo: `${SITE.url}/icon-512.png`,
       email: SITE.email,

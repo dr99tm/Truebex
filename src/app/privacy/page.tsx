@@ -1,6 +1,13 @@
 import type { Metadata } from "next";
 import { LegalPage } from "@/components/layout/LegalPage";
-import { ANDROID_APP_PRIVACY, APP_TELEMETRY_PRIVACY, PROCESSORS, SITE, WEBSITE_ANALYTICS_NOTICE } from "@/lib/constants";
+import {
+  ANDROID_APP_PRIVACY,
+  APP_TELEMETRY_PRIVACY,
+  COMPANY,
+  PROCESSORS,
+  SITE,
+  WEBSITE_ANALYTICS_NOTICE,
+} from "@/lib/constants";
 
 export const metadata: Metadata = {
   title: "Privacy Policy",
@@ -10,13 +17,18 @@ export const metadata: Metadata = {
 
 export default function PrivacyPage() {
   return (
-    <LegalPage title="Privacy Policy" updated="November 22, 2026">
+    <LegalPage title="Privacy Policy" updated="December 1, 2026">
       <p>
         This policy explains what information Truebex (&ldquo;we&rdquo;)
         collects when you use truebex.com, your Truebex account, the
         dashboard, the Truebex API and the desktop app, and what we do with it. We collect only
         what we need to run the service, and we do not sell personal
         information.
+      </p>
+      <p>
+        {COMPANY.legalName} is responsible for this information (the
+        controller): a company registered in {COMPANY.registeredIn}, company
+        number {COMPANY.number}, registered office {COMPANY.registeredOffice}.
       </p>
 
       <h2>What we collect</h2>

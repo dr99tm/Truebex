@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { AR_HOME, FEATURE_PAGES, FOOTER, NAV_LINKS, SITE } from "@/lib/constants";
+import { AR_HOME, COMPANY_LINE, FEATURE_PAGES, FOOTER, NAV_LINKS, SITE } from "@/lib/constants";
 import { Lockup } from "@/components/brand/Logo";
 import { CloudflareAnalytics } from "@/components/analytics/CloudflareAnalytics";
 import { LanguageSwitch } from "@/components/layout/LanguageSwitch";
@@ -111,6 +111,10 @@ export function Footer({ locale = "en" }: { locale?: "en" | "ar" }) {
           </p>
           <LanguageSwitch current={locale} />
         </div>
+        {/* The company's legal details (UK trading disclosures); English on both locales. */}
+        <p className="mt-4 text-center text-xs text-text-muted sm:text-left" dir="ltr" lang="en" data-company-details>
+          {COMPANY_LINE}
+        </p>
       </div>
       <CloudflareAnalytics />
     </footer>
