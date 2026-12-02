@@ -120,6 +120,11 @@ and never offered on the site. A provider is on only when its API key and its we
   `checkout.session.expired`, `customer.subscription.created/updated/deleted/paused/resumed` and `invoice.paid`
   (PF2b: a renewal charge opens the renewal cooling-off); its signing secret is `STRIPE_WEBHOOK_SECRET`. Paddle
   needs no new event (`transaction.*` carries renewals).
+- **Stripe sandbox and the go-live checklist:** `docs/billing/stripe.md`. The sandbox is its own API instance
+  (`scripts/stripe-sandbox.ps1`: `X:\truebex-api-sandbox`, port 8011, a quick tunnel for webhooks), never the
+  production one; the live steps (key and webhook secret through TruePass, `sync_prices`, restart, checks) are its
+  numbered list. Stripe also needs a terms of service URL in each environment's Public details (Checkout refuses
+  `consent_collection` without one) and a saved Customer portal configuration (the portal link fails without one).
 - **Marketplace Stripe webhook (PF7):** `https://api.truebex.com/market/webhooks/stripe` with
   `checkout.session.completed`, `checkout.session.async_payment_succeeded` and (Connect) `account.updated`; its
   signing secret(s) are `STRIPE_CONNECT_WEBHOOK_SECRET` (empty = the endpoint answers 404). Orders stay quote-only
