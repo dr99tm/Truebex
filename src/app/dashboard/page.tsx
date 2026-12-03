@@ -13,7 +13,8 @@ import { useApiData } from "@/components/dashboard/useApiData";
 import { DownloadPanel } from "@/components/releases/DownloadPanel";
 import { Button } from "@/components/ui/Button";
 import { formatDate } from "@/lib/api";
-import { logout } from "@/lib/auth";
+import { logout, sendVerificationEmail } from "@/lib/auth";
+import { EMAIL_VERIFY } from "@/lib/constants";
 import { planName } from "@/lib/plans";
 import { getSubscription } from "@/lib/developer";
 import { listDevices, removeDevice } from "@/lib/licence";
@@ -50,12 +51,54 @@ export default function DashboardOverview() {
           </Button>
         }
       />
+      {user.email_verified === false && <VerifyEmailNotice email={user.email} />}
       <div className="grid gap-6 lg:grid-cols-5">
         <DownloadCard />
         <LicenceCard />
       </div>
       <DevicesCard />
     </>
+  );
+}
+
+function VerifyEmailNotice({ email }: { email: string }) {
+  const [state, setState] = useState<"idle" | "sending" | "sent">("idle");
+  const [error, setError] = useState("");
+
+  async function send() {
+    setState("sending");
+    setError("");
+    try {
+      await sendVerificationEmail();
+      setState("sent");
+    } catch (err) {
+      setState("idle");
+      setError(err instanceof Error ? err.message : "Something went wrong.");
+    }
+  }
+
+  return (
+    <div className="mb-6">
+      <Panel>
+        <h2 className="font-semibold">{EMAIL_VERIFY.notice.title}</h2>
+        <p className="mt-2 text-sm text-text-secondary">{EMAIL_VERIFY.notice.text.replace("{email}", email)}</p>
+        <div className="mt-4 flex flex-wrap items-center gap-3">
+          <Button variant="secondary" size="sm" onClick={send} disabled={state !== "idle"}>
+            {state === "sending" ? EMAIL_VERIFY.notice.sending : EMAIL_VERIFY.notice.send}
+          </Button>
+          {state === "sent" && (
+            <p role="status" className="text-sm text-text-secondary">
+              {EMAIL_VERIFY.notice.sent}
+            </p>
+          )}
+        </div>
+        {error && (
+          <div className="mt-3">
+            <ErrorNote message={error} />
+          </div>
+        )}
+      </Panel>
+    </div>
   );
 }
 

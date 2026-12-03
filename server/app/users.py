@@ -15,5 +15,6 @@ def user_out(user: User) -> UserOut:
         has_password=bool(user.hashed_password),
         google_linked=user.google_sub is not None,
         is_admin=bool(user.is_admin),
+        email_verified=user.email_verified_at is not None,
         author_id=user.author_id,
     )

@@ -1005,6 +1005,10 @@ def test_demo_replica_script_human_test_path(client, monkeypatch, capsys):
     monkeypatch.setattr(requests, "post", lambda url, **kw: route("POST", url, **kw))
     signup(client, "a@example.com")
     signup(client, "b@example.com")
+    # A local human test: no one opens the verification link (config.py).
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "trial_needs_verified_email", False)
 
     def token_of(email: str) -> str:
         demo_replica.main(["login", "--email", email, "--password", "password123", "--trial"])

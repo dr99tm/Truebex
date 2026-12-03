@@ -126,6 +126,9 @@ def test_api_key_edit_wins_over_a_phone_edit(client):
 
 def test_demo_mobile_moves_as_an_api_key(client, monkeypatch, capsys):
     """The human test's agent: `demo_mobile.py --token tbx_live_… move --entity Oslo` pushes through /v1."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "trial_needs_verified_email", False)  # a local human test (config.py)
     import requests
 
     from scripts import demo_mobile

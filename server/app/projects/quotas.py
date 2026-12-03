@@ -19,7 +19,7 @@ from sqlalchemy.orm import Session
 from ..contract_http import ContractError
 from ..licence import seats
 from ..models import User
-from ..plans import Plan, get_plan
+from ..plans import Plan
 from .models import Project
 
 GIB = 1024 * 1024 * 1024
@@ -37,8 +37,9 @@ PLACEHOLDER: dict[str, dict[str, int | None]] = {
 
 
 def plan_of(db: Session, user: User) -> Plan:
-    # Looked up at call time: PF3 (and tests) swap seats.seat_source.
-    return get_plan(seats.seat_source(db, user).plan)
+    # Looked up at call time: PF3 (and tests) swap seats.seat_source. The
+    # holder's own limits (a trial's, a floating seat's share).
+    return seats.usage_plan(db, user)
 
 
 def limit(plan: Plan, key: str) -> int | None:
@@ -59,7 +60,9 @@ def require_feature(db: Session, user: User, feature: str = FEATURE) -> Plan:
     return plan
 
 
-def exceeded(key: str, limit_value: int, used: int) -> ContractError:
+def exceeded(key: str, limit_value: int, used: int, plan: Plan | None = None) -> ContractError:
+    if plan is not None and plan.held_back and limit_value == 0 and key != "project_members":
+        return ContractError("quota_exceeded", 403, plan.held_back, {"limit": 0, "used": used, "quota": key})
     what = {
         "cloud_projects": f"Your plan holds {limit_value} cloud projects.",
         "cloud_bytes": "Your plan's cloud storage is full.",
@@ -104,16 +107,17 @@ def check_projects(db: Session, owner: User, plan: Plan) -> None:
     cap = limit(plan, "cloud_projects")
     used = projects_owned(db, owner.id)
     if cap is not None and used + 1 > cap:
-        raise exceeded("cloud_projects", cap, used)
+        raise exceeded("cloud_projects", cap, used, plan)
 
 
 def check_bytes(db: Session, owner: User, extra: int) -> None:
     if extra <= 0:
         return
-    cap = limit(plan_of(db, owner), "cloud_bytes")
+    plan = plan_of(db, owner)
+    cap = limit(plan, "cloud_bytes")
     used = bytes_used(db, owner.id)
     if cap is not None and used + extra > cap:
-        raise exceeded("cloud_bytes", cap, used)
+        raise exceeded("cloud_bytes", cap, used, plan)
 
 
 def bytes_quota(db: Session, owner: User) -> dict:

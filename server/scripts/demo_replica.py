@@ -11,7 +11,10 @@ does, with a device token, and pushes the app's own fixture operations.
 
 `login` signs in with e-mail and password, activates this "computer" as a
 device (licence 5.4) and, with --trial, starts the Pro trial so the device
-holds `cloud.sync`; it prints the device token. `push` creates the project
+holds `cloud.sync`; it prints the device token. A trial's cloud projects need
+the account's address verified first (since 2026-12-03): open the link the API
+mailed at sign-up (with MAIL_BACKEND=console it is printed in the API's log),
+or run the local API with TRIAL_NEEDS_VERIFIED_EMAIL=false (never in production). `push` creates the project
 named in project.json (CL1's "House (fixture)"), uploads the fixture snapshot
 (share-bundle §5, purpose snapshot), pushes the 12 operations of
 ops-remote.json as this account (their `author` becomes the account's

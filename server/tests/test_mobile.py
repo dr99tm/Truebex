@@ -324,6 +324,9 @@ def test_project_panoramas_hide_sets_of_people_who_left(client):
 
 
 def test_demo_mobile_script_human_test_path(client, monkeypatch, capsys):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "trial_needs_verified_email", False)  # a local human test (config.py)
     import requests
 
     from scripts import demo_mobile

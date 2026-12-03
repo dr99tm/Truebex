@@ -25,6 +25,11 @@ class ForgotPassword(BaseModel):
     email: EmailStr
 
 
+class VerifyEmail(BaseModel):
+    # The link's token (from the URL fragment, never a query string).
+    token: str = Field(min_length=16, max_length=512)
+
+
 class ResetPassword(BaseModel):
     # The link's token (from the URL fragment, never a query string).
     token: str = Field(min_length=16, max_length=128)
@@ -48,6 +53,8 @@ class UserOut(BaseModel):
     has_password: bool = True
     google_linked: bool = False
     is_admin: bool = False
+    # 2026-12-03: a trial's AI credits, cloud rendering and cloud projects wait for it.
+    email_verified: bool = False
     # PF9: the project-log author id (licence 5.7) the web client writes into
     # its operations; /auth/me mints it, other answers carry it once minted.
     author_id: str | None = None

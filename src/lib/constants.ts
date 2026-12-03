@@ -1247,6 +1247,27 @@ export const PASSWORD_RESET = {
   },
 } as const;
 
+// E-mail verification (/verify-email/ and the dashboard's notice; the API's
+// /auth/email/verify). A trial's AI credits, cloud rendering and cloud
+// projects wait for it (2026-12-03).
+export const EMAIL_VERIFY = {
+  metaTitle: "Verify your e-mail address",
+  metaDescription: "Confirm the e-mail address of your Truebex account with the link from your e-mail.",
+  h1: "Verify your e-mail address",
+  working: "Checking your link…",
+  done: "Your e-mail address is verified. A trial now includes its AI credits, cloud rendering and cloud projects.",
+  toDashboard: "Go to your dashboard",
+  missing: "Open this page from the link in your verification e-mail.",
+  expired: "This link has expired or no longer matches your account. Ask for a new one on your dashboard.",
+  notice: {
+    title: "Verify your e-mail address",
+    text: "We sent a link to {email}. Verify your address to use a trial's AI credits, cloud rendering and cloud projects.",
+    send: "Send the link again",
+    sending: "Sending…",
+    sent: "Sent. Check your inbox, and your spam folder.",
+  },
+} as const;
+
 export const SSO_CALLBACK = {
   metaTitle: "Signing you in",
   working: "Signing you in…",

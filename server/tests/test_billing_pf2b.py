@@ -263,7 +263,8 @@ def test_renewal_reminder_sent_once_per_period(client, paddle, rules):
     deliver_sent(client, paddle, len(paddle.STATE["sent"]) - 1)
     assert local_sub(provider="paddle").cancel_at_period_end is True
     assert jobs.subscription_notices(aware(leaving.current_period_end) - timedelta(days=2)) == 0
-    assert not [m for m in mail.OUTBOX if m.to == "leaving@example.com"]
+    # (the sign-up's own verification link aside)
+    assert not [m for m in mail.OUTBOX if m.to == "leaving@example.com" and m.template != "email_verify"]
 
 
 def test_trial_end_notice(client, rules):

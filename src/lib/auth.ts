@@ -17,6 +17,8 @@ export interface User {
   google_linked: boolean;
   /** Admins see the Admin group in the dashboard (set by hand on the server). */
   is_admin?: boolean;
+  /** A trial's AI credits, cloud rendering and cloud projects wait for it (2026-12-03). */
+  email_verified?: boolean;
 }
 
 export interface AuthResult {
@@ -53,6 +55,16 @@ export async function requestPasswordReset(email: string): Promise<void> {
 /** Set a new password with the token from a reset link, and sign in. */
 export function resetPassword(token: string, password: string): Promise<AuthResult> {
   return signIn("/auth/password/reset", { token, password });
+}
+
+/** Mail the signed-in account a new e-mail verification link. */
+export async function sendVerificationEmail(): Promise<void> {
+  await api<{ status: string }>("/auth/email/verify/send", { method: "POST" });
+}
+
+/** Verify the account's e-mail address with the token from the link. */
+export function verifyEmail(token: string): Promise<User> {
+  return api<User>("/auth/email/verify", { method: "POST", json: { token }, auth: false });
 }
 
 /** Exchange a Google Identity Services credential for a Truebex session. */

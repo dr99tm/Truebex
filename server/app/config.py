@@ -122,6 +122,14 @@ class Settings(BaseSettings):
     # Older lic-* public keys kept valid during a rotation (contract §3).
     signing_keys_extra: str = ""
     trial_days: int = 14
+    # A trial's monthly AI credits and cloud render units (Pro's are larger),
+    # once its e-mail address is verified; before that they are 0 (2026-12-03).
+    trial_ai_credits: int = 500
+    trial_cloud_cu: int = 30
+    # Only for a local API in a human test (demo_replica / demo_mobile start a
+    # trial on accounts no one can verify): false treats every trial as
+    # verified. Never false in production.
+    trial_needs_verified_email: bool = True
 
     # --- Operations and shared plumbing (PF14) --------------------------------
     # Blob storage: "local" (files under storage_dir, served by /files with

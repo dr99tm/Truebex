@@ -9,14 +9,14 @@ from sqlalchemy import select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from .. import mail, password_reset, ratelimit
+from .. import email_verify, mail, password_reset, ratelimit
 from ..config import get_settings
 from ..database import get_db
 from ..deps import get_current_user
 from ..licence import clock
 from ..models import User
 from ..ratelimit import client_ip, limit
-from ..schemas import ForgotPassword, GoogleLogin, ResetPassword, Token, UserCreate, UserLogin, UserOut
+from ..schemas import ForgotPassword, GoogleLogin, ResetPassword, Token, UserCreate, UserLogin, UserOut, VerifyEmail
 from ..security import create_access_token, hash_password, verify_password
 from ..sso import service as sso  # PF3: the "SSO required" policy
 from ..users import user_out
@@ -65,7 +65,7 @@ def create_account(
 
 
 @router.post("/register", response_model=Token, status_code=status.HTTP_201_CREATED)
-def register(payload: UserCreate, db: Session = Depends(get_db)) -> Token:
+def register(payload: UserCreate, background: BackgroundTasks, db: Session = Depends(get_db)) -> Token:
     try:
         user = create_account(db, payload.email.lower(), payload.password)
     except EmailTaken:
@@ -73,6 +73,8 @@ def register(payload: UserCreate, db: Session = Depends(get_db)) -> Token:
             status_code=status.HTTP_409_CONFLICT,
             detail="An account with this email already exists.",
         )
+    # The verification link goes out at once (email_verify.py).
+    background.add_task(mail.try_send, user.email, "email_verify", email_verify.link(user, clock.now()))
     return _token_for(user)
 
 
@@ -156,6 +158,9 @@ def google_login(payload: GoogleLogin, db: Session = Depends(get_db)) -> Token:
         if user is None:
             user = User(email=email, hashed_password="")
         user.google_sub = sub
+    # Google said the address is verified (checked above).
+    if user.email_verified_at is None and user.email == email:
+        user.email_verified_at = clock.now()
     # Keep profile details fresh on every sign-in.
     user.name = info.get("name") or user.name
     user.avatar_url = info.get("picture") or user.avatar_url
@@ -174,6 +179,36 @@ def me(current: User = Depends(get_current_user), db: Session = Depends(get_db))
     effective_plan(db, current)  # expire lapsed plans before reporting
     ensure_author_id(db, current)  # PF9: the web client's operations carry it
     return user_out(current)
+
+
+# --- e-mail verification (email_verify.py) -------------------------------------------------
+
+# Links asked for per account, per hour (burst).
+VERIFY_SENDS = (5, 3)
+
+
+@router.post("/email/verify/send", status_code=status.HTTP_202_ACCEPTED)
+def send_verification(
+    background: BackgroundTasks, current: User = Depends(get_current_user), db: Session = Depends(get_db)
+) -> dict:
+    """Mail the signed-in account a new verification link."""
+    if current.email_verified_at is not None:
+        return {"status": "verified"}
+    ratelimit.check(f"auth.verify.user:{current.id}", per_minute=VERIFY_SENDS[0] / 60, burst=VERIFY_SENDS[1])
+    ratelimit.check("auth.verify.all", per_minute=FORGOT_ALL[0] / 60, burst=FORGOT_ALL[1])
+    background.add_task(mail.try_send, current.email, "email_verify", email_verify.link(current, clock.now()))
+    return {"status": "sent"}
+
+
+@router.post(
+    "/email/verify",
+    response_model=UserOut,
+    dependencies=[limit(client_ip, per_minute=20 / 60, burst=10, name="auth.verify.ip")],
+)
+def verify_email(payload: VerifyEmail, db: Session = Depends(get_db)) -> UserOut:
+    """Mark the address verified with a link's token. 410
+    `verify_link_invalid` for a forged, expired or outdated link."""
+    return user_out(email_verify.confirm(db, payload.token, clock.now()))
 
 
 # --- password reset by e-mail ---------------------------------------------------------------

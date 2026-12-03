@@ -742,8 +742,9 @@ def test_telemetry_admin_flow(client):
     )
     assert res.status_code == 200, res.text
     assert res.json()["status"] == "replied" and res.json()["replied_at"]
-    assert len(mail.OUTBOX) == 1
-    sent = mail.OUTBOX[0]
+    replies = [m for m in mail.OUTBOX if m.template != "email_verify"]  # sign-ups mail their verification link
+    assert len(replies) == 1
+    sent = replies[0]
     assert sent.to == "sara@example.com" and "Fixed in 1.1.2" in sent.text
     assert "gap at the corner" in sent.text
     assert client.post(

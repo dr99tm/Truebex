@@ -418,6 +418,9 @@ def test_pf14f_wrong_types_answer_422(client, setup):
 
 def test_pf14f_demo_script_human_test_path(client, monkeypatch, capsys):
     """scripts/demo_fname_case.py as the human test runs it (requests routed into the in-process API)."""
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "trial_needs_verified_email", False)  # a local human test (config.py)
     import requests
 
     from scripts import demo_fname_case, demo_replica

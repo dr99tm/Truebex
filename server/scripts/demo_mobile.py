@@ -9,6 +9,8 @@ app will leave one, before the app's cloud save (CL1) lands.
 `setup` (run it again at any time; it reuses what exists):
 1. signs the owner and the editor up (or in) with e-mail and password, and
    activates a device for each on the Pro trial (`cloud.sync`, cloud panoramas);
+   the trial's cloud projects need verified addresses, so run the local API with
+   TRIAL_NEEDS_VERIFIED_EMAIL=false for this (never in production);
 2. creates "House" as the owner, uploads the fixture snapshot with its project
    digest (tests/contracts/project-digest, the PF9 proposal for project-log
    §6.4), pushes the 12 fixture operations and registers snapshot + digest at

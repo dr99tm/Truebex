@@ -48,6 +48,11 @@ os.environ.update(
         "WAYL_API_KEY": "wayl-test-key",
         "WAYL_WEBHOOK_SECRET": "wayl-webhook-secret-123",
         "WAYL_PRICE_PRO_IQD": "130000",
+        # Most tests use a verified trial where they need Pro's allowances, so
+        # here a trial gets Pro's; test_trial_and_floating_allowances.py checks
+        # the real defaults (500 credits, 30 cu) and the unverified trial.
+        "TRIAL_AI_CREDITS": "2000",
+        "TRIAL_CLOUD_CU": "120",
         "LICENCE_SIGNING_KEY": TEST_KEY["private_key"],
         "LICENCE_KEY_ID": TEST_KEY["kid"],
         "RELEASE_PUBLIC_KEYS": f"{REL_KID}:{REL_PUBLIC}",

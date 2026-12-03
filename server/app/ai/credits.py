@@ -81,7 +81,7 @@ def allowance_for(plan: Plan) -> int | None:
         value = plan.limits["ai_credits_month"]
         if value is None:
             return None
-        if int(value) > 0:
+        if int(value) > 0 or "ai_credits_month" in plan.final_limits:
             return int(value)
     return int((CONFIG.get("allowance_month") or {}).get(plan.id, 0))
 
@@ -327,6 +327,8 @@ def check_can_start(plan: Plan, row: AiBalance, input_estimate: int, rates: dict
         return  # no monthly limit
     left = remaining(row)
     if left <= 0:
+        if plan.held_back and allowance_for(plan) == 0:
+            raise exhausted(plan, row, plan.held_back)
         raise exhausted(plan, row, "Your AI credits are used up for this month.")
     need = -(-input_estimate * rates["input"] // 1_000_000)
     if need > left:

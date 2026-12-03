@@ -59,6 +59,13 @@ class Plan:
     # subscriber keeps it: entitlements, webhooks and the plan name still
     # read it from here.
     listed: bool = True
+    # Set only on a copy for one holder (licence/seats.usage_plan: a trial, a
+    # floating seat's share): these limit keys are final as they stand, so a 0
+    # never falls back to a placeholder allowance.
+    final_limits: frozenset[str] = frozenset()
+    # Why the holder's metered allowances are 0 right now (the trial before the
+    # e-mail is verified): the refusal's text.
+    held_back: str | None = None
 
     def price(self, interval: str, currency: str) -> Price | None:
         for p in self.prices:

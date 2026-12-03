@@ -1,0 +1,11 @@
+Hello,
+
+Please confirm that $email is your address for Truebex. Open this link:
+$link
+
+It works for $days days. Once your address is verified, a trial includes its AI credits, cloud rendering and cloud projects.
+
+If you did not make a Truebex account, ignore this e-mail.
+
+Truebex
+https://truebex.com/

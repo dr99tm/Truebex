@@ -4,6 +4,7 @@ import base64
 import hashlib
 import json
 import secrets
+from datetime import datetime, timezone
 from pathlib import Path
 
 from sqlalchemy import update
@@ -34,9 +35,14 @@ def web(session: dict) -> dict:
 class Person:
     """An account with a session, a device and its author id."""
 
-    def __init__(self, client, email: str, *, trial: bool = True) -> None:
+    def __init__(self, client, email: str, *, trial: bool = True, verified: bool = True) -> None:
         self.email = email
         self.session = signup(client, email)
+        if verified:
+            # A trial's cloud and AI allowances wait for a verified address (2026-12-03).
+            with SessionLocal() as db:
+                db.execute(update(User).where(User.email == email.lower()).values(email_verified_at=datetime.now(timezone.utc)))
+                db.commit()
         device = activated(client, self.session, fingerprint=fp(email), name=email.split("@")[0].upper())
         self.token = device["device_token"]
         if trial:

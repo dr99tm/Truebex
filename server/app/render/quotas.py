@@ -29,7 +29,7 @@ from ..config import get_settings
 from ..contract_http import ContractError
 from ..licence import clock, seats
 from ..models import User
-from ..plans import Plan, get_plan
+from ..plans import Plan
 from .models import OverageCap, RenderJob
 
 ACCOUNT_KIND = "user"
@@ -115,8 +115,9 @@ def rfc3339_day(day: date) -> str:
 
 
 def plan_of(db: Session, user: User) -> Plan:
-    # Looked up at call time: PF3 (and tests) swap seats.seat_source.
-    return get_plan(seats.seat_source(db, user).plan)
+    # Looked up at call time: PF3 (and tests) swap seats.seat_source. The
+    # holder's own allowances (a trial's, a floating seat's share).
+    return seats.usage_plan(db, user)
 
 
 def require_feature(db: Session, user: User, kind: Kind) -> Plan:
@@ -137,7 +138,7 @@ def allowance(plan: Plan) -> int | None:
         value = plan.limits["cloud_cu_month"]
         if value is None:
             return None
-        if int(value) > 0 or "cloud.panoramas" not in plan.features:
+        if int(value) > 0 or "cloud.panoramas" not in plan.features or "cloud_cu_month" in plan.final_limits:
             return int(value)
     return PLACEHOLDER_CU.get(plan.id, 0)
 
@@ -201,7 +202,8 @@ def check(db: Session, user: User, plan: Plan, estimate: Decimal) -> None:
         raise ContractError(
             "quota_exceeded",
             403,
-            "This month's cloud allowance is used up." if used + reserved >= limit + cap
+            plan.held_back if plan.held_back and limit == 0
+            else "This month's cloud allowance is used up." if used + reserved >= limit + cap
             else "This job needs more of this month's cloud allowance than is left.",
             {
                 "used_cu": float(used),

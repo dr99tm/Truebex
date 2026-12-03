@@ -446,6 +446,9 @@ def test_pf4a_clients_send_1_1():
 
 
 def test_pf4a_demo_replica_pushes_the_apps_set(client, monkeypatch, capsys):
+    from app.config import get_settings
+
+    monkeypatch.setattr(get_settings(), "trial_needs_verified_email", False)  # a local human test (config.py)
     import requests
 
     from scripts import demo_replica

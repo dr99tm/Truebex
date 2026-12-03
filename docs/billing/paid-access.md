@@ -39,7 +39,12 @@ The API has no migration tool: `app/database.py _migrate` adds new columns at st
 5. **The desktop licence** is an Ed25519-signed document (the private seed only in `server/.env`), bound to the
    device and its fingerprint, refreshed every 24 hours, valid offline for 14 days (2 hours for a floating seat). A
    free account cannot mint one; a trial can only be Pro.
-6. **Refunds and chargebacks end what they paid for** (added 2026-12-03, `stripe_provider._revoke`): a dispute, or a
+6. **What a trial and a floating seat may use on the server** (2026-12-03, `licence/seats.usage_plan`): the
+   seat's features and desktop document are unchanged, but a trial's metered allowances wait for a verified e-mail
+   address and are smaller than Pro's, and a floating seat's members share their pool's allowances. An address is
+   verified by the link mailed at sign-up (`/verify-email/`, or "Send the link again" on the dashboard), a Google
+   sign-in, a password reset or a support code. The link is signed for that purpose only (`email_verify.py`).
+7. **Refunds and chargebacks end what they paid for** (added 2026-12-03, `stripe_provider._revoke`): a dispute, or a
    full refund of the latest payment, cancels the subscription at Stripe; a refunded or disputed AI credit pack gives
    back what is left of it.
 
@@ -52,8 +57,8 @@ marketplace orders without payment.
 
 | # | Severity | Issue | Status |
 |---|---|---|---|
-| 1 | High | **Floating Team seats**: every member set to "floating" gets the Team allowances on the server (AI credits, render units, cloud quota, API calls) even without holding a lease, and there is no limit on floating members. One 2-seat Team can cover any number of people. Reassigning a named seat each month also gives each new account a full monthly allowance. | Open: the owner's decision |
-| 2 | High | **Repeat Pro trials**: a new e-mail (no verification, no rate limit) plus a made-up device fingerprint gives a fresh 14-day Pro trial with AI credits and render units, as often as wanted. | Open: the owner's decision |
+| 1 | High | **Floating Team seats**: every member set to "floating" got the Team allowances on the server (AI credits, render units, cloud quota) even without holding a lease, and there is no limit on floating members. One 2-seat Team could cover any number of people. | **Fixed** 2026-12-03 (owner: "Yes, fix both"): floating members share the pool. Each gets the tier's allowance x floating seats / floating members, so adding members never adds credits, units or storage. Still open, medium: reassigning a *named* seat to a new account each month gives each new account a fresh monthly allowance. |
+| 2 | High | **Repeat Pro trials**: a new e-mail (no verification, no rate limit) plus a made-up device fingerprint gave a fresh 14-day Pro trial with AI credits and render units, as often as wanted. | **Fixed** 2026-12-03: a trial's AI credits, cloud render units, cloud projects and storage are 0 until the address is verified, then 500 credits and 30 units a month (`TRIAL_AI_CREDITS`, `TRIAL_CLOUD_CU`; Pro has 2,000 and 120) with Pro's projects and storage. The trial still unlocks the desktop features: the app's contract (licence-api 5.6) is unchanged. |
 | 3 | Medium | Refunds and chargebacks never removed anything. | **Fixed** 2026-12-03 (Stripe); Paddle's `adjustment.*` events are still not handled |
 | 4 | Medium | Render overage: any Team member can raise the organisation's overage cap; a hand-granted (`manual`) organisation is never charged; usage of a subscription cancelled before the monthly charge run is never invoiced. | Open |
 | 5 | Medium | Paddle (only if its keys are ever set): a buyer can open Paddle checkout on any of our price ids, a founding price included, outside our checkout. | Safe while the Paddle keys stay empty (they are) |

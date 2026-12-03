@@ -2120,6 +2120,11 @@
             "title": "Email",
             "type": "string"
           },
+          "email_verified": {
+            "default": false,
+            "title": "Email Verified",
+            "type": "boolean"
+          },
           "google_linked": {
             "default": false,
             "title": "Google Linked",

@@ -17,6 +17,7 @@ class UserOut {
     this.avatarUrl,
     required this.createdAt,
     required this.email,
+    this.emailVerified = false,
     this.googleLinked = false,
     this.hasPassword = true,
     required this.id,
@@ -32,6 +33,8 @@ class UserOut {
   DateTime createdAt;
 
   String email;
+
+  bool emailVerified;
 
   bool googleLinked;
 
@@ -51,6 +54,7 @@ class UserOut {
     other.avatarUrl == avatarUrl &&
     other.createdAt == createdAt &&
     other.email == email &&
+    other.emailVerified == emailVerified &&
     other.googleLinked == googleLinked &&
     other.hasPassword == hasPassword &&
     other.id == id &&
@@ -65,6 +69,7 @@ class UserOut {
     (avatarUrl == null ? 0 : avatarUrl!.hashCode) +
     (createdAt.hashCode) +
     (email.hashCode) +
+    (emailVerified.hashCode) +
     (googleLinked.hashCode) +
     (hasPassword.hashCode) +
     (id.hashCode) +
@@ -73,7 +78,7 @@ class UserOut {
     (plan.hashCode);
 
   @override
-  String toString() => 'UserOut[authorId=$authorId, avatarUrl=$avatarUrl, createdAt=$createdAt, email=$email, googleLinked=$googleLinked, hasPassword=$hasPassword, id=$id, isAdmin=$isAdmin, name=$name, plan=$plan]';
+  String toString() => 'UserOut[authorId=$authorId, avatarUrl=$avatarUrl, createdAt=$createdAt, email=$email, emailVerified=$emailVerified, googleLinked=$googleLinked, hasPassword=$hasPassword, id=$id, isAdmin=$isAdmin, name=$name, plan=$plan]';
 
   Map<String, dynamic> toJson() {
     final json = <String, dynamic>{};
@@ -89,6 +94,7 @@ class UserOut {
     }
       json[r'created_at'] = this.createdAt.toUtc().toIso8601String();
       json[r'email'] = this.email;
+      json[r'email_verified'] = this.emailVerified;
       json[r'google_linked'] = this.googleLinked;
       json[r'has_password'] = this.hasPassword;
       json[r'id'] = this.id;
@@ -129,6 +135,7 @@ class UserOut {
         avatarUrl: mapValueOfType<String>(json, r'avatar_url'),
         createdAt: mapDateTime(json, r'created_at', r'')!,
         email: mapValueOfType<String>(json, r'email')!,
+        emailVerified: mapValueOfType<bool>(json, r'email_verified') ?? false,
         googleLinked: mapValueOfType<bool>(json, r'google_linked') ?? false,
         hasPassword: mapValueOfType<bool>(json, r'has_password') ?? true,
         id: mapValueOfType<int>(json, r'id')!,
