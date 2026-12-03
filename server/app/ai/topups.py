@@ -91,6 +91,21 @@ def on_paid(db: Session, payment: Payment) -> None:
     top_up.credited_at = clock.now()
 
 
+def on_revoked(db: Session, payment: Payment) -> bool:
+    """billing REVOKE_HOOK: a refunded or disputed pack gives back what is left
+    of its credits (once)."""
+    top_up = db.get(AiTopUp, payment.reference)
+    if top_up is None or top_up.state != "credited":
+        return False
+    user = db.get(User, payment.user_id)
+    if user is None:
+        return False
+    credits.take_back_top_up(db, user, int(top_up.credits), payment.reference)
+    top_up.state = "revoked"
+    db.commit()
+    return True
+
+
 def details(db: Session, payments: list[Payment]) -> dict[str, dict]:
     """billing ONE_OFF_DETAILS: the credits each pack's payment adds, for
     the payment history (PF2c)."""
@@ -102,3 +117,4 @@ def details(db: Session, payments: list[Payment]) -> dict[str, dict]:
 billing.PAID_HOOKS.append(on_paid)
 billing.ONE_OFF_ITEMS.add(ITEM)
 billing.ONE_OFF_DETAILS[ITEM] = details
+billing.REVOKE_HOOKS[ITEM] = on_revoked

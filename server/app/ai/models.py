@@ -54,7 +54,7 @@ class AiCreditLedger(Base):
     account_kind: Mapped[str] = mapped_column(String(8), nullable=False, default="user")
     account_id: Mapped[int] = mapped_column(Integer, nullable=False)
     delta: Mapped[int] = mapped_column(BigInteger, nullable=False)
-    # grant | expire | top_up | usage | refund | adjust
+    # grant | expire | top_up | usage | refund | adjust | reversal (a refunded or disputed pack)
     kind: Mapped[str] = mapped_column(String(8), nullable=False)
     # allowance | top_up
     bucket: Mapped[str] = mapped_column(String(10), nullable=False)
@@ -150,7 +150,7 @@ class AiTopUp(Base):
     credits: Mapped[int] = mapped_column(BigInteger, nullable=False)
     amount_minor: Mapped[int] = mapped_column(Integer, nullable=False)
     currency: Mapped[str] = mapped_column(String(3), nullable=False)
-    # pending | credited | canceled
+    # pending | credited | canceled | revoked (refunded or disputed)
     state: Mapped[str] = mapped_column(String(10), nullable=False, default="pending")
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
     credited_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)

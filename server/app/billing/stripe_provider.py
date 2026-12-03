@@ -77,6 +77,10 @@ _SUBSCRIPTION_EVENTS = {
 # A paid renewal invoice opens the renewal cooling-off (PF2b).
 _INVOICE_EVENTS = {"invoice.paid", "invoice.payment_succeeded"}
 
+# A chargeback, or a full refund of what is paid for now, ends it (2026-12-03,
+# docs/billing/stripe.md "Refunds and chargebacks").
+_REVOKE_EVENTS = {"charge.refunded", "charge.dispute.created"}
+
 
 def _id_of(value: Any) -> str | None:
     if isinstance(value, str):
@@ -385,6 +389,60 @@ class StripeProvider(BillingProvider):
             db, "stripe", _invoice_subscription(inv), parse_time(paid_at), str(inv["id"])
         )
 
+    def _revoke(self, db: Session, obj: Any, kind: str) -> str:
+        """A chargeback, or a full refund of the subscription's latest invoice
+        (a refund in Stripe's dashboard, the terms' refund of a new annual
+        plan), ends the subscription at Stripe at once; its cancellation is
+        applied here and by its own deleted event. A refunded or disputed
+        one-off item (an AI credit pack) gives back what is left of it
+        (service.REVOKE_HOOKS). A partial refund (a goodwill gesture, the
+        cooling-off's share) and a refund of an older invoice change nothing;
+        our own exits (consumer.py) cancel before they refund, so they find
+        the subscription already ended. Stripe's own state decides, never the
+        event's body: the charge is fetched again."""
+        if kind == "charge.refunded":
+            if not obj.get("refunded"):  # true once the whole amount is refunded
+                return "ignored"
+            charge_id = _id_of(obj.get("id"))
+        else:
+            charge_id = _id_of(obj.get("charge"))
+        if not charge_id:
+            return "ignored"
+        charge = stripe.Charge.retrieve(charge_id, api_key=self._key)
+        if kind == "charge.refunded" and not charge.get("refunded"):
+            return "ignored"
+        done = False
+        payment = None
+        invoice_id = _id_of(charge.get("invoice"))
+        if invoice_id:
+            inv = stripe.Invoice.retrieve(invoice_id, api_key=self._key)
+            sub_id = _invoice_subscription(inv)
+            if sub_id and service.find_subscription(db, "stripe", sub_id) is not None:
+                current = stripe.Subscription.retrieve(sub_id, api_key=self._key)
+                latest = _id_of(current.get("latest_invoice"))
+                ends = kind == "charge.dispute.created" or latest == invoice_id
+                if ends and current.get("status") not in ("canceled", "incomplete_expired"):
+                    log.warning("stripe %s on %s: ending subscription %s", kind, charge_id, sub_id)
+                    ended = stripe.Subscription.cancel(sub_id, api_key=self._key)
+                    self._apply_subscription(db, ended, None)
+                    done = True
+            payment = db.scalar(
+                select(Payment).where(Payment.provider == "stripe", Payment.invoice_id == invoice_id)
+            )
+        intent = _id_of(charge.get("payment_intent"))
+        if payment is None and intent:
+            # A one-off checkout's charge: its session names our payment.
+            found = stripe.checkout.Session.list(api_key=self._key, payment_intent=intent, limit=1)
+            rows = found.get("data") or []
+            if rows:
+                payment = db.scalar(
+                    select(Payment).where(Payment.provider == "stripe", Payment.provider_ref == rows[0]["id"])
+                )
+        if payment is not None and service.revoke_one_off(db, payment):
+            log.warning("stripe %s on %s: took back %s %s", kind, charge_id, payment.plan, payment.reference)
+            done = True
+        return "applied" if done else "ignored"
+
     def verify_payment(self, db: Session, payment: Payment) -> None:
         if not payment.provider_ref:
             return
@@ -422,6 +480,8 @@ class StripeProvider(BillingProvider):
             status = "applied" if applied is not None else "skipped"
         elif kind in _INVOICE_EVENTS:
             status = "applied" if self._apply_invoice(db, obj) else "ignored"
+        elif kind in _REVOKE_EVENTS:
+            status = self._revoke(db, obj, kind)
         if event_id:
             service.record_event(db, "stripe", event_id, kind, occurred, status)
         return kind

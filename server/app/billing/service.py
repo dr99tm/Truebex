@@ -248,6 +248,15 @@ ONE_OFF_ITEMS: set[str] = set()
 # `ONE_OFF_DETAILS[item](db, payments) -> {reference: {field: value}}` with
 # PaymentOut's additive fields (PF11's packs add `credits`).
 ONE_OFF_DETAILS: dict[str, Callable[[Session, list[Payment]], dict[str, dict]]] = {}
+# What a refunded or disputed one-off item takes back (the provider's verified
+# event; stripe_provider._revoke): `REVOKE_HOOKS[item](db, payment) -> bool`,
+# True when something was taken back. Once per payment.
+REVOKE_HOOKS: dict[str, Callable[[Session, Payment], bool]] = {}
+
+
+def revoke_one_off(db: Session, payment: Payment) -> bool:
+    hook = REVOKE_HOOKS.get(payment.plan or "")
+    return bool(hook and hook(db, payment))
 
 
 def is_consumer_plan(plan: str | None) -> bool:

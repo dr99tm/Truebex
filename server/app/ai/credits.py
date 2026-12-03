@@ -275,6 +275,25 @@ def add_top_up(db: Session, user: User, credits: int, ref: str, now: datetime | 
     return True
 
 
+def take_back_top_up(db: Session, user: User, credits: int, ref: str, now: datetime | None = None) -> int:
+    """A refunded or disputed pack: what is left of its credits goes (once per
+    reference); credits already spent stay spent. Returns the credits taken."""
+    now = now or clock.now()
+    row = ensure(db, user, now)
+    seen = db.scalar(
+        select(AiCreditLedger.id).where(
+            AiCreditLedger.account_kind == ACCOUNT_KIND, AiCreditLedger.account_id == user.id,
+            AiCreditLedger.kind == "reversal", AiCreditLedger.ref == ref,
+        )
+    )
+    if seen is not None:
+        return 0
+    taken = min(int(credits), max(0, int(row.top_up_remaining)))
+    row.top_up_remaining -= taken
+    _ledger(db, row, -taken, "reversal", "top_up", ref, now)
+    return taken
+
+
 def adjust(db: Session, user: User, delta: int, ref: str, *, bucket: str = "allowance", now: datetime | None = None) -> AiBalance:
     """An admin correction (and the tests' way to set a balance)."""
     now = now or clock.now()
