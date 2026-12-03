@@ -6,6 +6,7 @@
 .EXAMPLE
   scripts\stripe-sandbox.ps1 -Action Init      # folder, storage and the non-secret .env lines
   scripts\stripe-sandbox.ps1 -Action Start -Tunnel   # API on 127.0.0.1:8011 + a cloudflared quick tunnel
+  scripts\stripe-sandbox.ps1 -Action Restart   # the API only (after a secret is delivered); the tunnel and its address stay
   scripts\stripe-sandbox.ps1 -Action Status
   scripts\stripe-sandbox.ps1 -Action Stop
 
@@ -15,7 +16,7 @@
   reads or prints them. It refuses to start with a live Stripe key or the production database.
 #>
 param(
-    [ValidateSet('Init', 'Start', 'Stop', 'Status')] [string] $Action = 'Status',
+    [ValidateSet('Init', 'Start', 'Restart', 'Stop', 'Status')] [string] $Action = 'Status',
     [string] $Dir = 'X:\truebex-api-sandbox',
     [int] $Port = 8011,
     [switch] $Tunnel
@@ -38,6 +39,22 @@ function Test-EnvPrefix([string] $Key, [string[]] $Prefixes) {
         }
     }
     return $false
+}
+
+function Test-EnvGuards {
+    if (-not (Test-Path $EnvFile)) { throw "No ${EnvFile}: run -Action Init first" }
+    if (Test-EnvPrefix 'STRIPE_SECRET_KEY' @('sk_live_', 'rk_live_')) { throw 'The sandbox .env holds a LIVE Stripe key: refused' }
+    if (-not (Test-EnvPrefix 'STRIPE_SECRET_KEY' @('sk_test_', 'rk_test_'))) { Write-Warning 'STRIPE_SECRET_KEY is not a test key yet: /billing/plans will answer provider null' }
+    if ((Get-EnvLines) -match 'truebex-api-data' -or (Get-EnvLines) -match 'Truebex[\\/]server[\\/]auth\.db') { throw 'The sandbox .env points at the production database: refused' }
+}
+function Start-Api {
+    return Start-Process -FilePath $Python -WorkingDirectory $Dir -WindowStyle Hidden -PassThru `
+        -RedirectStandardOutput (Join-Path $Dir 'api.log') -RedirectStandardError (Join-Path $Dir 'api.err.log') `
+        -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--app-dir', "$Server", '--host', '127.0.0.1', '--port', "$Port", '--proxy-headers')
+}
+function Wait-Listening([datetime] $Deadline) {
+    while ((Get-Date) -lt $Deadline -and -not (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 2 }
+    return [bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)
 }
 
 switch ($Action) {
@@ -64,15 +81,10 @@ switch ($Action) {
         Write-Output "Made $EnvFile. Deliver SECRET_KEY, STRIPE_SECRET_KEY and STRIPE_WEBHOOK_SECRET through TruePass."
     }
     'Start' {
-        if (-not (Test-Path $EnvFile)) { throw "No ${EnvFile}: run -Action Init first" }
-        if (Test-EnvPrefix 'STRIPE_SECRET_KEY' @('sk_live_', 'rk_live_')) { throw 'The sandbox .env holds a LIVE Stripe key: refused' }
-        if (-not (Test-EnvPrefix 'STRIPE_SECRET_KEY' @('sk_test_', 'rk_test_'))) { Write-Warning 'STRIPE_SECRET_KEY is not a test key yet: /billing/plans will answer provider null' }
-        if ((Get-EnvLines) -match 'truebex-api-data' -or (Get-EnvLines) -match 'Truebex[\\/]server[\\/]auth\.db') { throw 'The sandbox .env points at the production database: refused' }
+        Test-EnvGuards
         if (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue) { throw "Port $Port is taken" }
         $pids = @{}
-        $api = Start-Process -FilePath $Python -WorkingDirectory $Dir -WindowStyle Hidden -PassThru `
-            -RedirectStandardOutput (Join-Path $Dir 'api.log') -RedirectStandardError (Join-Path $Dir 'api.err.log') `
-            -ArgumentList @('-m', 'uvicorn', 'app.main:app', '--app-dir', "$Server", '--host', '127.0.0.1', '--port', "$Port", '--proxy-headers')
+        $api = Start-Api
         $pids.api = $api.Id
         if ($Tunnel) {
             # An empty --config keeps the quick tunnel off the production tunnel's config.yml.
@@ -87,8 +99,7 @@ switch ($Action) {
         }
         $pids | ConvertTo-Json | Set-Content -Path $PidFile -Encoding ascii
         $deadline = (Get-Date).AddSeconds(90)
-        while ((Get-Date) -lt $deadline -and -not (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 2 }
-        Write-Output "API pid $($api.Id) on http://127.0.0.1:$Port (listening: $([bool](Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)))"
+        Write-Output "API pid $($api.Id) on http://127.0.0.1:$Port (listening: $(Wait-Listening $deadline))"
         if ($Tunnel) {
             $url = $null
             while ((Get-Date) -lt $deadline -and -not $url) {
@@ -99,6 +110,18 @@ switch ($Action) {
             Set-Content -Path (Join-Path $Dir 'tunnel-url.txt') -Value "$url" -Encoding ascii
             Write-Output "Tunnel pid $($pids.tunnel): $url  (webhook: $url/billing/webhooks/stripe)"
         }
+    }
+    'Restart' {
+        # Picks up a newly delivered secret without stopping the tunnel, so the webhook URL stays valid.
+        Test-EnvGuards
+        if (-not (Test-Path $PidFile)) { throw 'Not started by this script: use -Action Start' }
+        $pids = Get-Content $PidFile | ConvertFrom-Json
+        if ($pids.api) { try { Stop-Process -Id $pids.api -Force -ErrorAction Stop } catch { Write-Output "api ($($pids.api)) was not running" } }
+        $gone = (Get-Date).AddSeconds(20)
+        while ((Get-Date) -lt $gone -and (Get-NetTCPConnection -LocalPort $Port -State Listen -ErrorAction SilentlyContinue)) { Start-Sleep -Seconds 1 }
+        $api = Start-Api
+        @{ api = $api.Id; tunnel = $pids.tunnel } | ConvertTo-Json | Set-Content -Path $PidFile -Encoding ascii
+        Write-Output "API pid $($api.Id) on http://127.0.0.1:$Port (listening: $(Wait-Listening ((Get-Date).AddSeconds(90))))"
     }
     'Stop' {
         if (Test-Path $PidFile) {

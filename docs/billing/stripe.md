@@ -41,14 +41,16 @@ Set it up once:
 1. `scripts\stripe-sandbox.ps1 -Action Init` makes the folder and the `.env` lines that hold no secret.
 2. `truepass_generate truebex-sandbox-secret-key` (with `allowDeliver dotenv:X:/truebex-api-sandbox/.env:*`), then
    deliver it to `dotenv:X:/truebex-api-sandbox/.env:SECRET_KEY`.
-3. In the Stripe sandbox, under Developers, API keys, press Copy on the secret key (Stripe shows a secret key only
-   when it is created: an older key's Copy button is disabled, so a new key is made with Create secret key, "Building
-   your own integration", "Full access, except sensitive operations"), then `truepass_capture
-   stripe-sandbox-secret-key` with `expectPrefix sk_test_`, `allowHttp api.stripe.com` and
+3. Stripe shows a secret key only once, when it is made: an older key's Copy button is disabled. In the Stripe
+   sandbox, Developers, API keys, Create secret key: "Building your own integration", "Full access, except sensitive
+   operations" (no payouts or fund transfers), name `truebex-sandbox-api`, Create key. Press the dialog's Copy key
+   button without looking at the page, then `truepass_capture stripe-sandbox-secret-key` with `expectPrefix rk_test_`
+   (a key without the sensitive operations is a restricted key, `rk_`), `allowHttp api.stripe.com` and
    `allowDeliver dotenv:X:/truebex-api-sandbox/.env:*`. Deliver it to `...:STRIPE_SECRET_KEY`.
 4. Sandbox settings Checkout needs: Settings, Public details: terms of service `https://truebex.com/terms/` and
    privacy policy `https://truebex.com/privacy/` (Checkout refuses `consent_collection` without a terms URL).
    Settings, Billing, Customer portal: save it once (the portal link fails until a configuration is saved).
+   The sandbox's copied test address has a US postcode under GB, which Stripe refuses on save: use `SW1A 1AA`.
 5. Prices: from the sandbox folder,
    `X:\Truebex\server\.venv\Scripts\python.exe X:\Truebex\server\scripts\sync_prices.py --provider stripe --env sandbox --dry-run`
    lists 15 prices as `created` (Pro and Team in GBP, USD and EUR, and the founding annual prices). Run it again
@@ -57,12 +59,19 @@ Set it up once:
 Each test run:
 
 1. `scripts\stripe-sandbox.ps1 -Action Start -Tunnel` prints the tunnel address.
-2. Webhook endpoint in the sandbox (Developers, Webhooks): `<tunnel>/billing/webhooks/stripe` with the events
+2. Webhook destination in the sandbox (Workbench, Webhooks): `truebex-sandbox-api` (`we_1UiPUxA6uzm6yGnfuDq2LqZf`),
+   `<tunnel>/billing/webhooks/stripe`, Your account, Snapshot, the account's API version, with the events
    `checkout.session.completed`, `checkout.session.expired`, `customer.subscription.created`, `.updated`,
-   `.deleted`, `.paused`, `.resumed` and `invoice.paid`. First time: create it, press Copy on its signing secret and
-   `truepass_capture stripe-sandbox-webhook-secret` (`expectPrefix whsec_`, the same `allowDeliver`), deliver it to
-   `...:STRIPE_WEBHOOK_SECRET`, then `-Action Stop` and `-Action Start -Tunnel` again. Later runs: only edit the
-   endpoint's URL (the signing secret stays the same).
+   `.deleted`, `.paused`, `.resumed` and `invoice.paid`. The create page takes them in its address:
+   `.../workbench/webhooks/create?events=<the eight, comma-separated>`. It was made on 2026-12-03 and its secret is in
+   TruePass as `stripe-sandbox-webhook-secret` (`expectPrefix whsec_`, the same `allowDeliver`; after the eye icon,
+   the copy icon is the one to its left, and the right-hand icon rolls the secret). **Each later run: only edit
+   the destination's URL** to the new tunnel address; the signing secret stays. Between runs the destination
+   fails, as nothing is listening; Stripe may email about it, which is harmless in the sandbox.
+   After delivering a secret, `-Action Restart` restarts the API only, so the tunnel and its address stay.
+   Stripe offers only the account's current API version for a destination (2026-11-18.endive on 2026-12-03), not the
+   library's 2024-12-18.acacia. That is fine: the handler re-fetches subscriptions and reads an invoice's subscription
+   from both the old and the new place (`_invoice_subscription`).
 3. From the sandbox folder: `...\python.exe X:\Truebex\server\scripts\stripe_sandbox_checkout.py open` makes a test
    account (an example.com address) and prints a Checkout link. Pay on it with Stripe's test card 4242 4242 4242 4242,
    any future date, any CVC.
@@ -70,6 +79,25 @@ Each test run:
    shows the payment `paid`, the subscription `active` on the plan, the account's plan, and the Stripe events the
    webhook applied.
 5. `scripts\stripe-sandbox.ps1 -Action Stop` stops the API and the tunnel.
+
+Proven on 2026-12-03 (test account `stripe-sandbox+1796263978@example.com`, Pro monthly, GBP 24.00, test card 4242,
+UK test address):
+
+```
+payment      tbx_c8f5aab520692cb042f98053  pro  2400 GBP  status paid  consent_version 2026-10-09
+subscription pro month  status active  provider stripe  current_period_end 2027-01-03
+account plan 'pro'
+stripe events applied: 4
+    invoice.paid ignored                  (only renewal invoices, billing_reason subscription_cycle, are recorded)
+    checkout.session.completed applied
+    customer.subscription.updated applied
+    customer.subscription.created applied
+```
+
+`POST /billing/portal` answered 200 with a `billing.stripe.com` session. Not tested in the sandbox yet: a renewal
+(needs a Stripe test clock), a refund or withdrawal, and Stripe Tax. Checkout's success page went to
+`http://127.0.0.1:8011/dashboard/billing/?checkout=success` (404): the sandbox has no site, since `SITE_URL` is the
+API itself.
 
 ## Going live: the checklist
 
@@ -83,9 +111,12 @@ truebex.com/download/. About 20 minutes. Steps 5 and 8 change production and nee
    portal: allow cancelling, updating the payment method and seeing invoices, then save. (Both done 2026-12-03 with
    the owner's yes: support@truebex.com, cancellations at the end of the period, no plan switching.) Settings, Tax: as
    the owner decides on `docs/billing/vat.md` (`STRIPE_TAX_ENABLED` stays `false` until then).
-3. **Live secret key.** Developers, API keys, live mode: the owner presses Copy on the secret key (Stripe shows a new
-   live key only once). Then `truepass_capture stripe-live-secret-key` with `expectPrefix sk_live_`,
-   `allowHttp api.stripe.com` and `allowDeliver dotenv:X:/Truebex/server/.env:STRIPE_SECRET_KEY`. Deliver it.
+3. **Live secret key.** Developers, API keys, live mode, Create secret key, the same choices as the sandbox ("Building
+   your own integration", "Full access, except sensitive operations", name `truebex-api-live`). Stripe shows it only
+   once: press Copy key without looking at the page. Then `truepass_capture stripe-live-secret-key` with
+   `expectPrefix rk_live_` (or `sk_live_` if a full-access key is chosen instead), `allowHttp api.stripe.com` and
+   `allowDeliver dotenv:X:/Truebex/server/.env:STRIPE_SECRET_KEY`. Deliver it. Before launch, try a refund in the
+   sandbox with its `rk_test_` key, to confirm that a key without the sensitive operations may still refund.
 4. **Webhook.** Developers, Webhooks, live mode: endpoint `https://api.truebex.com/billing/webhooks/stripe` with the
    same eight events as the sandbox. Copy its signing secret, `truepass_capture stripe-live-webhook-secret` with
    `expectPrefix whsec_` and `allowDeliver dotenv:X:/Truebex/server/.env:STRIPE_WEBHOOK_SECRET`. Deliver it.
