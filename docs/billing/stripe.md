@@ -41,7 +41,9 @@ Set it up once:
 1. `scripts\stripe-sandbox.ps1 -Action Init` makes the folder and the `.env` lines that hold no secret.
 2. `truepass_generate truebex-sandbox-secret-key` (with `allowDeliver dotenv:X:/truebex-api-sandbox/.env:*`), then
    deliver it to `dotenv:X:/truebex-api-sandbox/.env:SECRET_KEY`.
-3. In the Stripe sandbox, under Developers, API keys, press Copy on the secret key, then `truepass_capture
+3. In the Stripe sandbox, under Developers, API keys, press Copy on the secret key (Stripe shows a secret key only
+   when it is created: an older key's Copy button is disabled, so a new key is made with Create secret key, "Building
+   your own integration", "Full access, except sensitive operations"), then `truepass_capture
    stripe-sandbox-secret-key` with `expectPrefix sk_test_`, `allowHttp api.stripe.com` and
    `allowDeliver dotenv:X:/truebex-api-sandbox/.env:*`. Deliver it to `...:STRIPE_SECRET_KEY`.
 4. Sandbox settings Checkout needs: Settings, Public details: terms of service `https://truebex.com/terms/` and
@@ -78,8 +80,9 @@ truebex.com/download/. About 20 minutes. Steps 5 and 8 change production and nee
    `requirements.currently_due` is empty. (On 2026-12-02 they already were.)
 2. **Live settings in the Stripe Dashboard.** Settings, Public details: terms `https://truebex.com/terms/`, privacy
    `https://truebex.com/privacy/`, support email, and the one public support phone. Settings, Billing, Customer
-   portal: allow cancelling, updating the payment method and seeing invoices, then save. Settings, Tax: as the
-   accountant decides (`STRIPE_TAX_ENABLED` stays `false` until then).
+   portal: allow cancelling, updating the payment method and seeing invoices, then save. (Both done 2026-12-03 with
+   the owner's yes: support@truebex.com, cancellations at the end of the period, no plan switching.) Settings, Tax: as
+   the owner decides on `docs/billing/vat.md` (`STRIPE_TAX_ENABLED` stays `false` until then).
 3. **Live secret key.** Developers, API keys, live mode: the owner presses Copy on the secret key (Stripe shows a new
    live key only once). Then `truepass_capture stripe-live-secret-key` with `expectPrefix sk_live_`,
    `allowHttp api.stripe.com` and `allowDeliver dotenv:X:/Truebex/server/.env:STRIPE_SECRET_KEY`. Deliver it.
