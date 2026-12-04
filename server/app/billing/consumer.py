@@ -35,6 +35,7 @@ from ..config import get_settings
 from ..models import Payment, Subscription, SubscriptionExit, SubscriptionNotice, User
 from ..plans import PLANS, currency_digits
 from . import consent, notices, service
+from .tax import tax_behavior
 from .base import ProviderError
 
 log = logging.getLogger("truebex.billing.consumer")
@@ -188,6 +189,7 @@ def key_info_text(
         price=money(total_minor, currency),
         interval=interval,
         currency=currency.upper(),
+        tax=notices.KEY_INFO_TAX[tax_behavior(currency)],
         seller=notices.SELLERS.get(provider, notices.SELLERS["stripe"]),
     )
 

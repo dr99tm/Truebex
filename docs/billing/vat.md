@@ -4,7 +4,28 @@ For the owner, to decide before live checkout opens. Researched 2026-12-03 from 
 manuals, the European Commission's OSS pages, Ireland's Revenue, and Stripe's docs and pricing. The source is linked after
 each fact. These are readings of the published guidance, not a ruling. Where a point is a judgement it says so.
 
-`STRIPE_TAX_ENABLED` stays `false` in `server/.env` until the owner decides on this note.
+## Decided (the owner, 2026-12-04): the advice below, all of it
+
+- Register for UK VAT (as a non-established business) and the EU non-Union OSS (Ireland) **before the first sale**.
+- GBP and EUR prices include VAT; USD prices have tax added.
+- Stripe Tax Basic. He files both returns himself every quarter.
+
+Done the same day (`docs/billing/stripe.md`, "Tax"):
+- **Code:** prices, credit packs and invoice items say whether tax is included (`server/app/billing/tax.py`).
+- **Site copy:** follows the currency, so the contradiction in point 2 below is gone.
+- **Stripe Tax settings,** live and sandbox: head office, tax behaviour by currency, the preset tax code.
+- **Sandbox:** test UK and Ireland OSS registrations, with a London, a Berlin, a Berlin-business and a New York
+  preview all correct.
+
+**Left to the owner** (his own sign-ins; nobody else enters his government credentials):
+1. UK VAT registration (step 2 below). HMRC sends the VAT number.
+2. EU non-Union OSS registration with Ireland's Revenue (step 3 below). Revenue sends the OSS number.
+3. With both numbers: add the two registrations in live Stripe, under Tax, Registrations (step 4). Then
+   `STRIPE_TAX_ENABLED=true` goes in with launch day's other Stripe values (step 5).
+4. Every quarter: both returns (step 6).
+
+Live Checkout charges no tax until the registrations are in. It stays off until an installer is on /download/
+anyway.
 
 ## The facts that decide it
 

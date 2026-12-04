@@ -35,6 +35,7 @@ from sqlalchemy.orm import Session
 from ..models import Payment, ProviderPrice, Subscription, User
 from ..plans import PLANS
 from . import consent, consumer, org_billing, service
+from .tax import tax_behavior
 from .base import (
     BillingProvider,
     Invoice,
@@ -234,6 +235,7 @@ class StripeProvider(BillingProvider):
                     "price_data": {
                         "currency": payment.currency.lower(),
                         "unit_amount": int(payment.amount),
+                        "tax_behavior": tax_behavior(payment.currency),
                         "product_data": {"name": description},
                     },
                 }
@@ -646,6 +648,7 @@ class StripeProvider(BillingProvider):
             subscription=sub.provider_subscription_id,
             amount=quantity * unit_amount_minor,
             currency=(sub.currency or "USD").lower(),
+            tax_behavior=tax_behavior(sub.currency or "USD"),
             description=f"{description} ({quantity} x {metric})",
         )
         return item["id"]
@@ -657,6 +660,7 @@ class StripeProvider(BillingProvider):
                 customer=customer,
                 amount=line.amount_minor * line.quantity,
                 currency=line.currency.lower(),
+                tax_behavior=tax_behavior(line.currency),
                 description=line.description,
             )
         invoice = stripe.Invoice.create(

@@ -294,6 +294,44 @@ def test_pf2a_sync_prices_stripe_dry_run(client, monkeypatch):
             "a dry run writes no provider_prices"
 
 
+def test_stripe_prices_say_whether_tax_is_included(client, monkeypatch):
+    """The owner, 2026-12-04: GBP and EUR prices include VAT, USD prices have tax
+    added. New prices carry it; a found price without one is given it once."""
+    from app.billing.tax import tax_behavior
+
+    keys = sorted(expected_keys())
+    old = {k: f"price_{i}" for i, k in enumerate(keys[:4])}  # found, made before the rule
+    created: dict[str, str] = {}
+    modified: dict[str, str] = {}
+
+    def price_list(api_key, lookup_keys, active, limit):
+        return {"data": [{"id": old[k], "lookup_key": k, "tax_behavior": "unspecified"} for k in lookup_keys if k in old]}
+
+    class _Products:
+        def auto_paging_iter(self):
+            return iter([{"id": f"prod_{t}", "metadata": {"truebex_tier": t}} for t in SOLD])
+
+    def create(**kw):
+        created[kw["lookup_key"]] = kw["tax_behavior"]
+        return {"id": f"new_{kw['lookup_key']}"}
+
+    def modify(price_id, api_key, tax_behavior):
+        modified[price_id] = tax_behavior
+
+    monkeypatch.setattr(stripe.Price, "list", price_list)
+    monkeypatch.setattr(stripe.Product, "list", lambda **_kw: _Products())
+    monkeypatch.setattr(stripe.Price, "create", create)
+    monkeypatch.setattr(stripe.Price, "modify", modify)
+    run_main(["--provider", "stripe", "--env", "sandbox"])
+
+    def wanted(key: str) -> str:
+        return "exclusive" if "_usd_" in key else "inclusive"
+
+    assert created and all(v == wanted(k) for k, v in created.items())
+    assert modified == {old[k]: wanted(k) for k in old}
+    assert {tax_behavior(c) for c in ("GBP", "eur")} == {"inclusive"} and tax_behavior("USD") == "exclusive"
+
+
 @pytest.mark.parametrize("tier_id", SOLD)
 def test_pf2a_stripe_prices_cover_the_plan(stripe_prices, tier_id):
     for (interval, currency), amount in PLAN[tier_id].items():

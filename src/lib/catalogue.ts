@@ -11,6 +11,12 @@ export const CURRENCIES: readonly Currency[] = ["GBP", "USD", "EUR"];
 export const DEFAULT_CURRENCY: Currency = "GBP";
 export const INTERVALS: readonly Interval[] = ["month", "year"];
 
+/** GBP and EUR prices include VAT; USD prices have tax added (the owner,
+ *  2026-12-04; server/app/billing/stripe_provider.py tax_behavior). */
+export function taxIncluded(currency: string): boolean {
+  return currency.toUpperCase() !== "USD";
+}
+
 export interface Price {
   interval: Interval;
   currency: Currency;

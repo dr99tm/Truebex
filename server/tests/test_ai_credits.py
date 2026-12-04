@@ -136,7 +136,7 @@ def test_ai_topup_checkout_stripe(client, monkeypatch):
     out = client.post("/account/ai/top-ups", json={"pack": "credits-5000", "currency": "USD", "consent": CONSENT}, headers=p.session).json()
     assert out["url"] == "https://checkout.stripe.test/topup"
     assert made["mode"] == "payment" and made["client_reference_id"] == out["reference"]
-    assert made["line_items"][0]["price_data"] == {"currency": "usd", "unit_amount": 750, "product_data": {"name": "Truebex AI credits (5,000)"}}
+    assert made["line_items"][0]["price_data"] == {"currency": "usd", "unit_amount": 750, "tax_behavior": "exclusive", "product_data": {"name": "Truebex AI credits (5,000)"}}
     assert made["success_url"].endswith(f"/dashboard/cloud/?topup=success&ref={out['reference']}")
     session = {"id": "cs_topup_1", "client_reference_id": out["reference"], "status": "complete", "payment_status": "paid", "amount_total": 750}
     monkeypatch.setattr(stripe.checkout.Session, "retrieve", lambda *a, **k: session)

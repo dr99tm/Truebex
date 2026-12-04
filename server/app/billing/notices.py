@@ -51,11 +51,14 @@ NOTICE_VERSION = "pf2b-2026-10-09"
 # information (DMCC), acknowledged at the last step.
 KEY_INFO = Wording(
     DRAFT_VERSION,
-    "Truebex {plan} — {price} incl. VAT a {interval} ({currency}). Renews automatically every "
+    "Truebex {plan} — {price} {tax} a {interval} ({currency}). Renews automatically every "
     "{interval} until you cancel. Cancel any time in Billing; your plan stays active until the end "
     "of the period you paid for. Sold by {seller}.",
 )
 KEY_INFO_ACK = Wording(DRAFT_VERSION, "I've read the key information above.")
+# KEY_INFO's {tax}: GBP and EUR prices include VAT, USD prices have tax added
+# (the owner, 2026-12-04; stripe_provider.tax_behavior).
+KEY_INFO_TAX = {"inclusive": "incl. VAT", "exclusive": "plus any tax due"}
 
 # "The consent box" in both QS-17 variants (settings.consent_variant). The
 # version is stored with the payment, as the placeholder's is today.

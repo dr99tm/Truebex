@@ -16,7 +16,7 @@ import {
   type AiTurn,
 } from "@/lib/ai";
 import { formatDate } from "@/lib/api";
-import { fill } from "@/lib/catalogue";
+import { fill, taxIncluded } from "@/lib/catalogue";
 import { CLOUD_AI, PLANS_HREF } from "@/lib/constants";
 import { formatMoney, refreshPayment } from "@/lib/developer";
 import { timeAgo } from "@/lib/time";
@@ -166,7 +166,7 @@ function BuyCredits({
       )}
 
       <div className="mt-5 max-w-xl space-y-4">
-        <p className="text-xs text-text-muted">{CLOUD_AI.buy.tax}</p>
+        <p className="text-xs text-text-muted">{taxIncluded(currency) ? CLOUD_AI.buy.taxIncluded : CLOUD_AI.buy.taxAdded}</p>
         <label className="flex items-start gap-3 text-sm text-text-secondary">
           <input
             type="checkbox"

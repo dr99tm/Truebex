@@ -12,6 +12,7 @@ import {
   isPriced,
   perMonthOfYear,
   priceOf,
+  taxIncluded,
   type Currency,
   type Founding,
   type Interval,
@@ -24,7 +25,8 @@ import { cn } from "@/lib/utils";
 export type PricingLabels = Record<
   | "interval" | "month" | "year" | "saveUpTo" | "currency" | "perMonth" | "perMonthAnnual"
   | "perYear" | "orYear" | "perSeat" | "fromSeats" | "priceAtLaunch" | "startFree"
-  | "free" | "freeNote" | "custom" | "customNote" | "mostPopular" | "onTheRoadmap",
+  | "free" | "freeNote" | "custom" | "customNote" | "mostPopular" | "onTheRoadmap"
+  | "taxIncluded" | "taxAdded",
   string
 >;
 
@@ -367,6 +369,11 @@ export function TierCards({
           );
         })}
       </div>
+      {showControls && (
+        <p className="mt-6 text-center text-xs text-text-muted">
+          {fill(taxIncluded(currency) ? labels.taxIncluded : labels.taxAdded, { currency })}
+        </p>
+      )}
     </div>
   );
 }

@@ -98,8 +98,8 @@ stripe events applied: 4
 ```
 
 `POST /billing/portal` answered 200 with a `billing.stripe.com` session. Renewals, failed payments, cancelling,
-plan changes, refunds, chargebacks and the withdrawal were proven the same day (next section); Stripe Tax is not
-tested yet. Checkout's success page went to
+plan changes, refunds, chargebacks and the withdrawal were proven the same day (next section); Stripe Tax on
+2026-12-04 ("Tax", below). Checkout's success page went to
 `http://127.0.0.1:8011/dashboard/billing/?checkout=success` (404): the sandbox has no site, since `SITE_URL` is the
 API itself.
 
@@ -147,6 +147,29 @@ moving (Stripe refuses changes then); Stripe sent it again and it applied. That 
 
 How plans are stored and protected, and what the security review left open: `docs/billing/paid-access.md`.
 
+### Tax (2026-12-04)
+
+The owner chose (docs/billing/vat.md): GBP and EUR prices include VAT, USD prices have tax added, Stripe Tax Basic.
+
+- **Code.** `server/app/billing/tax.py` is the one rule. `sync_prices.py` sets `tax_behavior` on every Stripe price it
+  creates, and once on a price made before the rule. Credit packs and invoice items carry it too. The site says the
+  same: the pricing page, Billing and the credit packs name VAT as included in GBP and EUR, and tax as added to USD.
+  So does the key information (`notices.KEY_INFO_TAX`).
+- **Stripe Tax settings,** live and sandbox: head office 167-169 Great Portland Street, London W1W 5PF. Prices
+  include tax by currency ("Automatic"). The preset tax code is `txcd_10103101` ("SaaS, electronic download,
+  business use"). The business/personal split only matters for US sales.
+- **Sandbox registrations** (test only): United Kingdom (standard) and Ireland (non-Union OSS).
+  `STRIPE_TAX_ENABLED=true` is in the sandbox `.env`. The sandbox's 15 prices now carry their tax behaviour.
+- **Proven** with invoice previews, Pro monthly:
+  | Customer | Price | Tax | Total |
+  |---|---|---|---|
+  | London | GBP 24 | GBP 4 VAT, included (standard rated) | GBP 24 |
+  | Berlin | EUR 27 | EUR 4.31 VAT (19%), included | EUR 27 |
+  | Berlin, with a VAT number | EUR 27 | 0 (reverse charge) | EUR 27 |
+  | New York | USD 29 | 0, added on top (`not_collecting`: no US registration) | USD 29 |
+- **Live has no registrations yet.** They go in only once HMRC and Ireland's Revenue have given the numbers
+  (vat.md, the owner's steps). Without them, live Checkout charges no tax at all.
+
 ## Going live: the checklist
 
 Do this on the owner's word, after Stripe says the account is active and the first installer is on
@@ -157,8 +180,11 @@ truebex.com/download/. About 20 minutes. Steps 5 and 8 change production and nee
 2. **Live settings in the Stripe Dashboard.** Settings, Public details: terms `https://truebex.com/terms/`, privacy
    `https://truebex.com/privacy/`, support email, and the one public support phone. Settings, Billing, Customer
    portal: allow cancelling, updating the payment method and seeing invoices, then save. (Both done 2026-12-03 with
-   the owner's yes: support@truebex.com, cancellations at the end of the period, no plan switching.) Settings, Tax: as
-   the owner decides on `docs/billing/vat.md` (`STRIPE_TAX_ENABLED` stays `false` until then).
+   the owner's yes: support@truebex.com, cancellations at the end of the period, no plan switching.) Settings, Tax:
+   head office, Automatic tax behaviour and the preset code are set (2026-12-04). **Before the first sale**, add the
+   registrations under Tax, Registrations: United Kingdom with the VAT number from HMRC, and European Union,
+   non-Union OSS in Ireland, with the OSS number from Revenue. Billing, Subscriptions and emails: "Send emails when
+   card payments fail", with the Stripe-hosted page, is on (2026-12-04).
 3. **Live secret key.** Developers, API keys, live mode, Create secret key, the same choices as the sandbox ("Building
    your own integration", "Full access, except sensitive operations", name `truebex-api-live`). Stripe shows it only
    once: press Copy key without looking at the page. Then `truepass_capture stripe-live-secret-key` with
@@ -171,7 +197,8 @@ truebex.com/download/. About 20 minutes. Steps 5 and 8 change production and nee
 5. **Back up the production database** (`T:\truebex-api-data\auth.db` to
    `X:\_git-backups\truebex-api-db\<stamp>-before-stripe-live`), then the prices, in `X:\Truebex\server`:
    `.venv\Scripts\python.exe scripts\sync_prices.py --provider stripe --env production --dry-run` must list the
-   same 15 prices as `created`. If it does, run it without `--dry-run`.
+   same 15 prices as `created`. If it does, run it without `--dry-run`. Set `STRIPE_TAX_ENABLED=true` in
+   `server\.env` with the other Stripe values.
 6. **Restart the API** (the owner's yes): `schtasks /End /TN "Truebex API (port 8001)"`, stop the python that still
    holds port 8001, `schtasks /Run /TN "Truebex API (port 8001)"` (a second `/Run` if nothing listens after a
    minute; uvicorn takes 30 to 40 seconds).

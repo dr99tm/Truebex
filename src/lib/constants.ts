@@ -467,8 +467,9 @@ export const BILLING = {
     oneSeat: "1 seat",
     seats: "Seats",
     minSeats: "Minimum",
-    total: "Total before tax",
-    tax: "Tax for your country is added at checkout and shown on the invoice.",
+    total: "Total",
+    taxIncluded: "The price includes VAT. The VAT is shown on your invoice.",
+    taxAdded: "Tax for your country, where due, is added at checkout and shown on the invoice.",
     coupon: "Discount code",
     couponHint: "Optional",
     checkout: "Continue to payment",
@@ -544,7 +545,9 @@ export const BILLING = {
         draftVersion: "gd5-2026-10-09",
         keyInfoHeading: "Key information",
         keyInfo:
-          "Truebex {plan} — {price} incl. VAT a {interval} ({currency}). Renews automatically every {interval} until you cancel. Cancel any time in Billing; your plan stays active until the end of the period you paid for. Sold by {seller}.",
+          "Truebex {plan} — {price} {tax} a {interval} ({currency}). Renews automatically every {interval} until you cancel. Cancel any time in Billing; your plan stays active until the end of the period you paid for. Sold by {seller}.",
+        keyInfoTaxIncluded: "incl. VAT",
+        keyInfoTaxAdded: "plus any tax due",
         keyInfoAck: "I've read the key information above.",
         consentDigital:
           "Start my plan now. I ask Truebex to give me access straight away, before the 14-day cancellation period ends. I understand that once access starts I lose my right to cancel.",
@@ -726,6 +729,8 @@ export const PRICING = {
     included: "Included",
     notIncluded: "Not included",
     unlimited: "Unlimited",
+    taxIncluded: "Prices in {currency} include VAT.",
+    taxAdded: "Tax for your country, where due, is added to {currency} prices at checkout.",
   },
   tiers: {
     free: {
@@ -1491,6 +1496,8 @@ export const AR_HOME = {
       included: "مشمول",
       notIncluded: "غير مشمول",
       unlimited: "بلا حدود",
+      taxIncluded: "الأسعار بعملة {currency} تشمل ضريبة القيمة المضافة.",
+      taxAdded: "تُضاف ضريبة بلدك، حيث تُستحق، إلى الأسعار بعملة {currency} عند الدفع.",
     },
     tiers: {
       free: {
@@ -2649,7 +2656,8 @@ export const CLOUD_AI = {
     packs: "Credit packs",
     pack: "{credits} credits",
     noPacks: "No credit packs are on sale in this currency.",
-    tax: "Tax for your country is added at checkout.",
+    taxIncluded: "Prices include VAT.",
+    taxAdded: "Tax for your country, where due, is added at checkout.",
     consent:
       "I want the credits added now. I understand that I lose my 14-day right to cancel this purchase once they are added.",
     reason: "Tick the box above to continue.",

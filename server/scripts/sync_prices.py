@@ -15,8 +15,10 @@ that is no longer sold (`purchasable: false`, e.g. Studio since 2026-11-10) is
 not mirrored: its rows go inactive the same way and keep mapping its subscribers.
 
 Run it whenever a price changes in catalogue.json, with the keys of the environment the
-API runs against (server/.env). Tax: prices follow the provider account's
-default (inclusive or exclusive), which GD5 decides.
+API runs against (server/.env). Tax (the owner, 2026-12-04): Stripe prices in GBP
+and EUR include VAT and USD prices have tax added (app/billing/tax.py);
+a found Stripe price created before that rule is given it once. Paddle prices
+follow the provider account's default.
 """
 
 import argparse
@@ -33,6 +35,7 @@ from sqlalchemy import select  # noqa: E402
 from sqlalchemy.orm import Session  # noqa: E402
 
 from app.billing import providers  # noqa: E402
+from app.billing.tax import tax_behavior  # noqa: E402
 from app.config import Settings, get_settings  # noqa: E402
 from app.database import SessionLocal, init_db  # noqa: E402
 from app.models import ProviderPrice  # noqa: E402
@@ -173,11 +176,14 @@ def sync_stripe(s: Settings, dry_run: bool = False) -> list[tuple[Target, str, b
     key = s.stripe_secret_key
     all_targets = targets()
     found: dict[str, str] = {}
+    unset: set[str] = set()  # found prices still without a tax behaviour
     keys = [t.lookup_key for t in all_targets]
     for i in range(0, len(keys), 10):  # Stripe takes at most 10 lookup keys per call
         page = stripe.Price.list(api_key=key, lookup_keys=keys[i : i + 10], active=True, limit=10)
         for price in page.get("data") or []:
             found[price["lookup_key"]] = price["id"]
+            if price.get("tax_behavior") in (None, "unspecified"):
+                unset.add(price["lookup_key"])
     products: dict[str, str] = {}
     for product in stripe.Product.list(api_key=key, active=True, limit=100).auto_paging_iter():
         tier = (product.get("metadata") or {}).get("truebex_tier")
@@ -186,6 +192,9 @@ def sync_stripe(s: Settings, dry_run: bool = False) -> list[tuple[Target, str, b
     out = []
     for t in all_targets:
         if t.lookup_key in found:
+            if t.lookup_key in unset and not dry_run:
+                # Allowed once: Stripe fixes a price's tax behaviour after this.
+                stripe.Price.modify(found[t.lookup_key], api_key=key, tax_behavior=tax_behavior(t.currency))
             out.append((t, found[t.lookup_key], False))
             continue
         if dry_run:
@@ -201,6 +210,7 @@ def sync_stripe(s: Settings, dry_run: bool = False) -> list[tuple[Target, str, b
             currency=t.currency.lower(),
             unit_amount=t.amount_minor,
             recurring={"interval": t.interval},
+            tax_behavior=tax_behavior(t.currency),
             lookup_key=t.lookup_key,
             nickname=t.label,
             metadata={"tier": t.tier, "interval": t.interval, "founding": "1" if t.founding else "0"},

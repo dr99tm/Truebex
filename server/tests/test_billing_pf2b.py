@@ -149,6 +149,8 @@ def test_pf2b_wording_matches_site():
     assert literal("draftVersion") == notices.DRAFT_VERSION
     assert literal("keyInfo") == notices.KEY_INFO.text
     assert literal("keyInfoAck") == notices.KEY_INFO_ACK.text
+    assert literal("keyInfoTaxIncluded") == notices.KEY_INFO_TAX["inclusive"]
+    assert literal("keyInfoTaxAdded") == notices.KEY_INFO_TAX["exclusive"]
     assert literal("consentDigital") == notices.CONSENT_DRAFT["digital_content"].text
     assert literal("consentDigitalVersion") == notices.CONSENT_DRAFT["digital_content"].version
     assert literal("consentService") == notices.CONSENT_DRAFT["service"].text
@@ -626,10 +628,13 @@ def test_key_information_acknowledged_with_payment(client, paddle, rules):
     total = pricing.amount("team", "year", "GBP", co["founding"]) * 3
     expected = notices.KEY_INFO.render(
         plan="Team, 3 seats", price=consumer.money(total, "GBP"), interval="year", currency="GBP",
-        seller=notices.SELLERS["paddle"],
+        tax="incl. VAT", seller=notices.SELLERS["paddle"],
     )
     assert co["key_info"] == expected
     assert "Renews automatically every year" in expected and "Sold by Paddle.com" in expected
+    # GBP and EUR prices include VAT; USD prices have tax added (2026-12-04).
+    assert " incl. VAT a " in consumer.key_info_text("pro", 1, "month", "EUR", 2700, "stripe")
+    assert " plus any tax due a " in consumer.key_info_text("pro", 1, "month", "USD", 2900, "stripe")
     row = payment(co["reference"])
     assert row.key_info == expected and row.key_info_version == notices.KEY_INFO.version
     assert row.key_info_at is not None and row.consent_version == notices.CONSENT_DRAFT["digital_content"].version

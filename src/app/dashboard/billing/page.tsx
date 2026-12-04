@@ -17,7 +17,7 @@ import { formatCredits } from "@/lib/ai";
 import { API_URL, formatDate } from "@/lib/api";
 import { STATIC_CATALOG } from "@/lib/billing-catalog";
 import { linkedTierId } from "@/lib/billing-link";
-import { fill, foundingCovers, foundingPrice, intervalFor, perMonthOfYear } from "@/lib/catalogue";
+import { fill, foundingCovers, foundingPrice, intervalFor, perMonthOfYear, taxIncluded } from "@/lib/catalogue";
 import { BILLING, ORG_BILLING, PLANS_HREF, PRELAUNCH, PRELAUNCH_BILLING } from "@/lib/constants";
 import { planName } from "@/lib/plans";
 import {
@@ -474,6 +474,7 @@ function BillingManager({ org }: { org: OrgDetail | null }) {
           price: formatMoney(selectedUnit * seats, activeCurrency),
           interval: per(selectedInterval),
           currency: activeCurrency,
+          tax: taxIncluded(activeCurrency) ? rules.keyInfoTaxIncluded : rules.keyInfoTaxAdded,
           seller: cat.provider === "stripe" ? rules.sellerStripe : rules.sellerPaddle,
         })
       : null;
@@ -751,7 +752,9 @@ function BillingManager({ org }: { org: OrgDetail | null }) {
                         {fill(BILLING.choose.annualOnly, { tier: tier.name })}
                       </span>
                     )}
-                    <span className="mt-1 block text-xs text-text-muted">{BILLING.choose.tax}</span>
+                    <span className="mt-1 block text-xs text-text-muted">
+                      {taxIncluded(activeCurrency) ? BILLING.choose.taxIncluded : BILLING.choose.taxAdded}
+                    </span>
                   </p>
                 )
               )}

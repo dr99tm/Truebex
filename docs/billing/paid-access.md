@@ -69,8 +69,10 @@ marketplace orders without payment.
 
 Other things the runs showed:
 
-- **No grace on a declined renewal.** The plan drops to Free the moment the renewal card is declined, and comes back
-  when the card is fixed. Stripe retries for about three weeks, then cancels.
+- **No grace on a declined renewal** (the owner's decision, 2026-12-04). The plan drops to Free the moment the
+  renewal card is declined, and comes back when the card is fixed. Stripe retries for about three weeks, then
+  cancels. Since 2026-12-04 Stripe also emails the customer when a card payment fails, with a link to Stripe's own
+  page for updating the card (live and sandbox: Settings, Billing, Subscriptions and emails).
 - **A downgrade's credit stays in Stripe.** Moving down (Team to Pro) leaves the difference as a credit on the
   customer's Stripe balance, used against later invoices, not a refund to the card.
 - **Refunded payments stay `paid`** in `payments.status` and in the payment history; the refund shows in Stripe and
