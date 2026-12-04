@@ -13,6 +13,10 @@ stores the file at releases/{version}/{platform}/{file} and registers the
 row. Prints the version, SHA-256 and storage key. The website picks it up
 after `npm run sync:releases` and a rebuild.
 
+--platform launcher-win64 publishes the Truebex Launcher instead of the app
+(--file Truebex-Launcher-<version>.exe): the same key and feed, its own rows
+(GET /releases/feed?platform=launcher-win64), which the app and the website never list.
+
 --symbols <dir> (PF14): the build's private .sym / .pdb files, handed to
 scripts.upload_symbols.upload() once the release is published, so that
 version's crash reports get function names. The folder is checked before

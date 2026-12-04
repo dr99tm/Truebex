@@ -385,3 +385,64 @@ def test_releases_not_on_the_website_session_paths(client):
     # The feed and downloads need no account; a session is simply ignored.
     h = signup(client)
     assert client.get("/releases/feed", headers=session(h)).status_code == 200
+
+
+# ---- The Truebex Launcher's own rows (platform "launcher-win64") ------------------------------------------
+
+
+def test_launcher_platform_has_its_own_feed(client, tmp_path):
+    """The launcher's releases sit in the same table and are signed by the same rel-* key, but each
+    feed lists one platform only: the app (and the website's /download/) never sees a launcher row,
+    and the launcher's self-update never sees an app row."""
+    _publish(tmp_path, "1.0.0", "stable")
+    launcher = tmp_path / "launcher"
+    launcher.mkdir()
+    path = launcher / "Truebex-Launcher-1.0.0.exe"
+    path.write_bytes(b"MZ launcher 1.0.0\n" * 64)
+    with SessionLocal() as db:
+        service.publish(
+            db, get_store(), version="1.0.0", channel="stable", platform="launcher-win64", file_path=path,
+            notes_md="### Launcher 1.0.0\n* First launcher.\n", private_key=REL_KEY, kid=REL_KID,
+        )
+        # The same version number on both platforms is allowed (unique per version AND platform).
+        assert len(list(db.scalars(select(Release).where(Release.version == "1.0.0")))) == 2
+
+    app = client.get("/releases/feed?channel=stable&platform=win64", headers=CONTRACT).json()
+    default = client.get("/releases/feed?channel=stable", headers=CONTRACT).json()
+    own = client.get("/releases/feed?channel=beta&platform=launcher-win64", headers=CONTRACT).json()
+    assert [r["manifest"]["platform"] for r in app["releases"]] == ["win64"]
+    assert default["releases"] == app["releases"]  # the app's updater and the website pass win64 or nothing
+    assert own["platform"] == "launcher-win64" and own["latest"] == "1.0.0"
+    row = own["releases"][0]
+    assert row["manifest"]["platform"] == "launcher-win64"
+    assert row["manifest"]["installer"]["file"] == "Truebex-Launcher-1.0.0.exe"
+    assert row["download"] == "/releases/1.0.0/download?platform=launcher-win64"
+    verify_with(published_key(client, REL_KID), row["manifest"], row["signature"]["value"])
+
+    js = client.get(row["download"], headers={**CONTRACT, "Accept": "application/json"}).json()
+    assert "/files/releases/1.0.0/launcher-win64/Truebex-Launcher-1.0.0.exe?" in js["url"]
+    assert client.get(_relative(js["url"])).content == path.read_bytes()
+    with SessionLocal() as db:
+        events = {(e.version, e.platform) for e in db.scalars(select(DownloadEvent))}
+    assert events == {("1.0.0", "launcher-win64")}  # counted apart from the app's downloads
+
+    error_of(client.get("/releases/feed?platform=launcher-mac", headers=CONTRACT), 422, "validation_failed")
+
+
+def test_publish_release_script_launcher_platform(client, tmp_path, capsys):
+    exe = tmp_path / "Truebex-Launcher-1.2.0.exe"
+    exe.write_bytes(b"MZ launcher\n" * 100)
+    notes = tmp_path / "notes.md"
+    notes.write_text("### Launcher 1.2.0\n* Faster start.\n", encoding="utf-8")
+    key_file = tmp_path / "rel.json"
+    key_file.write_text(json.dumps({"kid": REL_KID, "private_key": REL_SEED}), encoding="utf-8")
+    code = _script("publish_release").main([
+        "--version", "1.2.0", "--channel", "stable", "--platform", "launcher-win64", "--file", str(exe),
+        "--notes", str(notes), "--key-file", str(key_file),
+    ])
+    assert code == 0
+    assert "releases/1.2.0/launcher-win64/Truebex-Launcher-1.2.0.exe" in capsys.readouterr().out
+    with SessionLocal() as db:
+        row = db.scalar(select(Release).where(Release.version == "1.2.0"))
+    assert row.platform == "launcher-win64" and json.loads(row.manifest)["platform"] == "launcher-win64"
+    assert client.get("/releases/feed?channel=stable&platform=win64", headers=CONTRACT).json()["latest"] is None

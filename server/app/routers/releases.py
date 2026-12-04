@@ -16,12 +16,14 @@ from ..storage import get_store
 router = APIRouter(prefix="/releases", tags=["releases"], dependencies=[contract("licence-api", 1, 0)])
 
 CHANNELS = ("stable", "beta")
-Platform = Literal["win64"]
+# The app ("win64", the default) and the Truebex Launcher ("launcher-win64"): service.PLATFORMS.
+Platform = Literal["win64", "launcher-win64"]
 
 
 @router.get("/feed")
 def feed(channel: str = "stable", platform: Platform = "win64", db: Session = Depends(get_db)) -> dict:
     """5.13: signed manifests, newest first, at most 10. `beta` lists stable too.
+    One platform per feed: the app's rows never appear in the launcher's feed, nor the other way round.
     The channel in any case (PF14f: the app's updater writes it from an FName)."""
     name = enums.canonical(channel, CHANNELS)
     if name is None:

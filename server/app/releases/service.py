@@ -30,7 +30,13 @@ from .models import Release
 SCHEMA = "truebex-release/1"
 FEED_SCHEMA = "truebex-releases/1"
 CHANNELS = ("stable", "beta")
-PLATFORMS = ("win64",)
+# "launcher-win64" is the Truebex Launcher (repo truebex-launcher): the small program truebex.com offers
+# first, which installs, updates and starts the app. Same feed, same rel-* key, its own rows: the
+# platform is inside the signed manifest, so an app manifest can never pass as a launcher one (the
+# app's updater checks platform == "win64", the launcher checks "launcher-win64").
+APP_PLATFORM = "win64"
+LAUNCHER_PLATFORM = "launcher-win64"
+PLATFORMS = (APP_PLATFORM, LAUNCHER_PLATFORM)
 FEED_LIMIT = 10
 DOWNLOAD_TTL_S = 900  # contract 5.14: valid 15 minutes
 MAX_NOTES_BYTES = 20 * 1024
