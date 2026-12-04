@@ -229,3 +229,82 @@ def release(caller: DeviceCaller = Depends(get_device), db: Session = Depends(ge
 def keys(request: Request) -> dict:
     """5.12: public keys, for tests and the website. The app pins its own."""
     return {"keys": [k.as_json() for k in signing.published_keys()]}
+
+
+# --- 5.15-5.16 the online start gate (the Truebex Launcher) -----------------------------
+
+
+def _bearer_key(request: Request) -> str | None:
+    """Rate-limit key per identity: a hash of the Authorization header (never the token itself)."""
+    import hashlib
+
+    raw = request.headers.get("authorization", "")
+    return "launch:" + hashlib.sha256(raw.encode("utf-8")).hexdigest()[:24] if raw else None
+
+
+def _country(request: Request) -> str:
+    """Cloudflare's CF-IPCountry, trusted only when the request came through the tunnel (loopback peer)."""
+    from ..ratelimit import _LOOPBACK
+
+    peer = request.client.host if request.client else ""
+    value = request.headers.get("cf-ipcountry", "") if peer in _LOOPBACK else ""
+    return value if len(value) == 2 and value.isalpha() else ""
+
+
+@router.post(
+    "/install",
+    status_code=status.HTTP_201_CREATED,
+    dependencies=[limit(client_ip, per_minute=10 / 60, burst=10, name="licence.install")],
+)
+async def install(request: Request, db: Session = Depends(get_db)) -> dict:
+    """5.15: an install id for a Windows user who starts Truebex signed out. Minted once per install."""
+    from ..licence import launch as gate
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = {}
+    version = body.get("launcher_version", "") if isinstance(body, dict) else ""
+    row, token = gate.mint_install(db, version if isinstance(version, str) else "")
+    return {"install_id": row.install_id, "install_token": token}
+
+
+@router.post(
+    "/launch",
+    dependencies=[
+        limit(client_ip, per_minute=120, name="licence.launch.ip"),
+        limit(_bearer_key, per_minute=30, name="licence.launch.id"),
+    ],
+)
+async def launch(request: Request, db: Session = Depends(get_db)) -> dict:
+    """5.16: a launch ticket (truebex-launch/1) for one start of the app, bound to the app's nonce."""
+    from ..deps import _resolve_device, _unauthenticated
+    from ..licence import launch as gate
+    from ..licence.devices import DEVICE_TOKEN_PREFIX, find_by_token
+
+    try:
+        body = await request.json()
+    except ValueError:
+        body = None
+    if not isinstance(body, dict):
+        body = {}
+    nonce, app_version, launcher_version = gate.check_request(body.get("nonce"), body.get("app_version"), body.get("launcher_version"))
+    country = _country(request)
+    auth = request.headers.get("authorization", "")
+    token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
+    if token.startswith(DEVICE_TOKEN_PREFIX):
+        try:
+            caller = _resolve_device(token, db, allow_inactive=False)
+        except ContractError:
+            known = find_by_token(db, token)
+            gate.log(db, kind="device", result="device_revoked", user_id=known.user_id if known else None,
+                     device_id=known.device_id if known else None, app_version=app_version,
+                     launcher_version=launcher_version, country=country)
+            raise
+        return {"ticket": gate.launch_for_device(db, caller.user, caller.device, nonce, app_version, launcher_version, country)}
+    if token.startswith(gate.INSTALL_TOKEN_PREFIX):
+        row = gate.find_install(db, token)
+        if row is None:
+            raise _unauthenticated("This install is not known. The launcher asks for a new one.")
+        return {"ticket": gate.launch_for_install(db, row, nonce, app_version, launcher_version, country)}
+    raise _unauthenticated("A start needs a device token or an install token (Authorization: Bearer ...).")

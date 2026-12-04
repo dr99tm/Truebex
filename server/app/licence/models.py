@@ -122,3 +122,41 @@ class LicenceEvent(Base):
     # device.revoked | trial.started | seat.device_limit
     kind: Mapped[str] = mapped_column(String(32), index=True, nullable=False)
     details: Mapped[dict] = mapped_column(JSON, default=dict, nullable=False)
+
+
+class Install(Base):
+    """A Windows user's install of the Truebex Launcher that started Truebex signed out (the online start gate,
+    licence-api 5.15). Only a SHA-256 of its secret is stored."""
+
+    __tablename__ = "installs"
+
+    install_id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    secret_hash: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    launcher_version: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    last_seen_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+    # Set by an admin (abuse): the install may not start Truebex any more (5.16 answers 403 start_refused).
+    blocked_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    blocked_reason: Mapped[str | None] = mapped_column(String(200), nullable=True)
+
+
+class Launch(Base):
+    """One row per start of Truebex (the online start gate, licence-api 5.16). Kept short on purpose: who (account
+    or install), a hash of the device id, versions, country, time and the result. No IP, no machine name."""
+
+    __tablename__ = "launches"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True)
+    at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, index=True, nullable=False)
+    kind: Mapped[str] = mapped_column(String(8), nullable=False)  # device | install
+    user_id: Mapped[int | None] = mapped_column(
+        ForeignKey("users.id", ondelete="SET NULL"), index=True, nullable=True
+    )
+    install_id: Mapped[str | None] = mapped_column(String(40), index=True, nullable=True)
+    device_hash: Mapped[str | None] = mapped_column(String(64), nullable=True)
+    app_version: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    launcher_version: Mapped[str] = mapped_column(String(32), default="", nullable=False)
+    country: Mapped[str] = mapped_column(String(2), default="", nullable=False)
+    # issued | device_revoked | start_refused | ...
+    result: Mapped[str] = mapped_column(String(32), nullable=False)
+    ticket_id: Mapped[str | None] = mapped_column(String(40), nullable=True)

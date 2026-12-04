@@ -116,6 +116,9 @@ class Settings(BaseSettings):
     # switches activation, entitlements and trials off (503 unavailable).
     licence_signing_key: str = ""
     licence_key_id: str = "lic-2026-10"
+    # The online start gate (licence-api 5.16): hours of offline pass in each launch ticket. 0 = none (strict, the
+    # owner's rule of 4 Dec 2026); a few days lets him open a pass, for example during internet shutdowns.
+    launch_offline_hours: int = 0
     # Public halves published by GET /licence/keys, as "kid:key,kid:key".
     # The rel-* private seeds never live on this host.
     release_public_keys: str = ""
