@@ -140,3 +140,36 @@ def test_country_only_from_the_tunnel(client):
 def test_install_mint_is_rate_limited(client):
     codes = [client.post("/licence/install", json={}, headers={**CONTRACT, "CF-Connecting-IP": "203.0.113.9"}).status_code for _ in range(12)]
     assert codes.count(201) <= 10 and codes[-1] == 429
+
+
+def test_a_locked_database_does_not_fail_a_start(client, monkeypatch):
+    """SQLite's "database is locked" (a slow writer on a loaded machine, or a lock-upgrade deadlock with a background
+    job) is retried after a rollback: the start gets its ticket. Other database errors still fail."""
+    from sqlalchemy.exc import OperationalError
+
+    token = _mint(client)["install_token"]
+    real = gate.launch_for_install
+    calls = {"n": 0}
+
+    def flaky(*args, **kwargs):
+        calls["n"] += 1
+        if calls["n"] < 3:
+            raise OperationalError("UPDATE installs ...", {}, Exception("database is locked"))
+        return real(*args, **kwargs)
+
+    monkeypatch.setattr(gate, "launch_for_install", flaky)
+    res = _launch(client, token)
+    assert res.status_code == 200, res.text
+    assert calls["n"] == 3 and res.json()["ticket"]["document"]["subject"]["kind"] == "install"
+    assert [r.result for r in _rows()] == ["issued"]  # one start, logged once
+
+    def broken(*args, **kwargs):
+        raise OperationalError("SELECT ...", {}, Exception("no such table: installs"))
+
+    monkeypatch.setattr(gate, "launch_for_install", broken)
+    try:
+        res = _launch(client, token)
+        failed = res.status_code >= 500
+    except OperationalError:
+        failed = True  # the test client re-raises server errors
+    assert failed

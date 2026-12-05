@@ -265,8 +265,28 @@ async def install(request: Request, db: Session = Depends(get_db)) -> dict:
     except ValueError:
         body = {}
     version = body.get("launcher_version", "") if isinstance(body, dict) else ""
-    row, token = gate.mint_install(db, version if isinstance(version, str) else "")
+    row, token = await _retry_locked(db, lambda: gate.mint_install(db, version if isinstance(version, str) else ""))
     return {"install_id": row.install_id, "install_token": token}
+
+
+async def _retry_locked(db: Session, work):
+    """Every start of the app passes through 5.15/5.16, so a busy database must not fail it. SQLite answers "database
+    is locked" when another connection holds the write lock past its 5 s wait (a slow request or a background job on
+    a loaded machine), or at once when two transactions both wait to upgrade their locks. Rolling back frees this
+    connection's own locks; then the work runs again. Any other error, and the fourth lock, go out as before."""
+    import asyncio
+
+    from sqlalchemy.exc import OperationalError
+
+    delays = (0.2, 0.6, 1.5)
+    for attempt in range(len(delays) + 1):
+        try:
+            return work()
+        except OperationalError as exc:
+            if "locked" not in str(exc).lower() or attempt == len(delays):
+                raise
+            db.rollback()
+            await asyncio.sleep(delays[attempt])
 
 
 @router.post(
@@ -292,19 +312,23 @@ async def launch(request: Request, db: Session = Depends(get_db)) -> dict:
     country = _country(request)
     auth = request.headers.get("authorization", "")
     token = auth[7:].strip() if auth.lower().startswith("bearer ") else ""
-    if token.startswith(DEVICE_TOKEN_PREFIX):
-        try:
-            caller = _resolve_device(token, db, allow_inactive=False)
-        except ContractError:
-            known = find_by_token(db, token)
-            gate.log(db, kind="device", result="device_revoked", user_id=known.user_id if known else None,
-                     device_id=known.device_id if known else None, app_version=app_version,
-                     launcher_version=launcher_version, country=country)
-            raise
-        return {"ticket": gate.launch_for_device(db, caller.user, caller.device, nonce, app_version, launcher_version, country)}
-    if token.startswith(gate.INSTALL_TOKEN_PREFIX):
-        row = gate.find_install(db, token)
-        if row is None:
-            raise _unauthenticated("This install is not known. The launcher asks for a new one.")
-        return {"ticket": gate.launch_for_install(db, row, nonce, app_version, launcher_version, country)}
-    raise _unauthenticated("A start needs a device token or an install token (Authorization: Bearer ...).")
+
+    def ticket() -> dict:
+        if token.startswith(DEVICE_TOKEN_PREFIX):
+            try:
+                caller = _resolve_device(token, db, allow_inactive=False)
+            except ContractError:
+                known = find_by_token(db, token)
+                gate.log(db, kind="device", result="device_revoked", user_id=known.user_id if known else None,
+                         device_id=known.device_id if known else None, app_version=app_version,
+                         launcher_version=launcher_version, country=country)
+                raise
+            return {"ticket": gate.launch_for_device(db, caller.user, caller.device, nonce, app_version, launcher_version, country)}
+        if token.startswith(gate.INSTALL_TOKEN_PREFIX):
+            row = gate.find_install(db, token)
+            if row is None:
+                raise _unauthenticated("This install is not known. The launcher asks for a new one.")
+            return {"ticket": gate.launch_for_install(db, row, nonce, app_version, launcher_version, country)}
+        raise _unauthenticated("A start needs a device token or an install token (Authorization: Bearer ...).")
+
+    return await _retry_locked(db, ticket)
